@@ -1,10 +1,14 @@
 # CopyQ LAN Sync
 
+[![GitHub Actions](https://github.com/davidgmccall/copyq-lan-sync/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/davidgmccall/copyq-lan-sync/actions/workflows/ci.yml)
+[![GitLab pipeline](https://gitlab.com/davidgmccall-group/copyq-lan-sync/badges/main/pipeline.svg)](https://gitlab.com/davidgmccall-group/copyq-lan-sync/-/pipelines)
+[![GitLab coverage](https://gitlab.com/davidgmccall-group/copyq-lan-sync/badges/main/coverage.svg)](https://gitlab.com/davidgmccall-group/copyq-lan-sync/-/pipelines)
+
 **Share clipboard text, images and copied files between trusted Linux desktops.**
 
 CopyQ LAN Sync is a companion to [CopyQ](https://github.com/hluk/CopyQ). It uses direct, authenticated SSH connections instead of a central clipboard server or cloud account. A settings window and independent system tray control let you select peers, configure content types, and pause synchronization.
 
-> **Development candidate:** The offline regression suite and a five-desktop migration/rollback acceptance have passed. Hosted CI, dependency review and release checks remain pending. No stable release is available yet.
+> **Development candidate:** The offline regression suite and a five-desktop migration/rollback acceptance have passed. Hosted regression jobs passed on Ubuntu 24.04 and Debian Trixie on both GitHub and GitLab, with 82% combined Python line/branch coverage. Dependency review and release checks remain pending. No stable release is available yet.
 
 ![Peer settings with synthetic computers](docs/screenshots/peers.png)
 

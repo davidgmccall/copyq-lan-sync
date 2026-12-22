@@ -26,5 +26,6 @@ testing and a five-desktop deployment exercise, including legacy adoption,
 rollback and reinstallation. All 20 directional SSH hostname probes passed
 after a retest; users reported normal functionality. Actual graphical login
 startup and exhaustive payload tests remain separate from these probes.
-Hosted CI, dependency review, provenance confirmation and stable release
-remain pending.
+The initial public commit passed hosted regression jobs on Ubuntu 24.04 and Debian Trixie on GitHub and GitLab, with 82% combined Python line/branch coverage. Dependency vulnerability review and stable release remain pending.
+
+- Added CI status and coverage badges and documented private vulnerability reporting routes.

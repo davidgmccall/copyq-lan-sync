@@ -45,7 +45,6 @@ file copies on the slowest supported host.
   five test desktops. Actual graphical login startup and near-limit live
   payload checks are not established by that exercise.
 - Local static analysis and expanded coverage passed. Dependency provenance,
-  version-resolved vulnerability review, hosted CI with the pinned references,
-  and private vulnerability-reporting setup remain open.
+  version-resolved vulnerability review and private vulnerability-reporting setup remain open. Hosted CI with the pinned references passed on both hosting platforms for the initial public commit.
 
 See also [security policy](../SECURITY.md) and [architecture](architecture.md).
