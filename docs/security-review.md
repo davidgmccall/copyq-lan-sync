@@ -44,7 +44,7 @@ file copies on the slowest supported host.
   Live migration and rollback and directional SSH hostname checks passed on
   five test desktops. Actual graphical login startup and near-limit live
   payload checks are not established by that exercise.
-- Local static analysis and expanded coverage passed. Dependency provenance,
-  version-resolved vulnerability review and private vulnerability-reporting setup remain open. Hosted CI with the pinned references passed on both hosting platforms for the initial public commit.
+- Local static analysis and expanded coverage passed. Dependency provenance and
+  version-resolved vulnerability review remain incomplete. The maintainer confirmed distribution rights and private vulnerability-reporting settings. Hosted CI with the pinned references passed on both hosting platforms for the initial public commit and the documentation revision. Actual private report submission has not been tested.
 
 See also [security policy](../SECURITY.md) and [architecture](architecture.md).

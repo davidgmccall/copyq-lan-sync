@@ -1,6 +1,6 @@
-# Standalone installation (development candidate)
+# Standalone installation (1.0.0)
 
-This candidate is not a stable release. No external shared-storage dependency, root
+No external shared-storage dependency, root
 installation, package-manager changes or automatic SSH authorization. Use a
 normal desktop account and review the source before execution. The SHA256SUMS
 manifest detects accidental modification, not malicious distribution.
@@ -21,7 +21,7 @@ manifest detects accidental modification, not malicious distribution.
   Python version's Tk and PyQt6 packages, plus `openssh`; check package names
   and solver plan before proceeding. The installer does not install packages.
   Raspberry Pi OS must provide Python 3.12+ at the system path; older releases
-  are not covered by this candidate. Do not replace system Python manually.
+  are not covered by this version. Do not replace system Python manually.
 - Start CopyQ from the intended desktop, enable its own Autostart preference,
   and verify that it is running after login. Custom login mechanisms may be
   valid but require manual review. No CopyQ settings are changed by this step.

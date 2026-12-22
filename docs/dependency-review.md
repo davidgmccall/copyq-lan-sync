@@ -73,7 +73,7 @@ received files, logs, keys or development archives.
 
 Historical CQ8f.3 release gates included third-party provenance, external
 analyzer triage, version-resolved dependency review, live acceptance and hosted
-CI. See the current candidate status below.
+CI. See the version readiness status below.
 
 ## CQ8f.3a installed inventory
 
@@ -92,7 +92,7 @@ security checks. A cached APT candidate version is not a vulnerability result;
 review official advisories and third-party builds separately. No full CVE
 clearance is implied by the local audit.
 
-## Candidate status — 2026-12-22
+## Version 1.0.0 readiness — 2026-12-22
 
 The corrected standalone runtime passed 204 offline regression cases (including
 31 mocked JavaScript cases), 82% combined Python line/branch coverage, and
@@ -104,15 +104,11 @@ field results, not an independent security assessment or a fresh-login test.
 The source inventory contains project code, test fixtures, documentation,
 three synthetic screenshots, CI definitions and the GPLv3 license text.
 No third-party binary distribution is intended. The project was extracted
-from its original private workstation implementation; the maintainer must
-confirm rights to distribute all included source, documentation and images
-under the stated license, and identify any imported snippets and their
-required notices. Inventory review alone cannot establish authorship or rights.
+from its original private workstation implementation; the maintainer confirmed distribution rights for the included source, documentation and images under the stated license. Inventory review alone cannot establish authorship or rights.
 
 A limited local Qt package review found installed versions below selected
 security-fix thresholds and no adequate cached standard-repository candidates
 at that time. Full version-resolved review across the supported platforms
 (including independently installed CopyQ builds) is outstanding. Keep
 ordinary system updates current; no comprehensive CVE clearance is claimed.
-Hosted CI and a private vulnerability-reporting route must be checked before
-the stable release. No runtime change is made by this publication preparation.
+Hosted CI passed on both platforms for the initial public commit and documentation revision; the maintainer confirmed the private reporting settings. This is not independent verification of report submission. No runtime change is made by this release preparation.

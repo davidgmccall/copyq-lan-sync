@@ -8,7 +8,7 @@
 
 CopyQ LAN Sync is a companion to [CopyQ](https://github.com/hluk/CopyQ). It uses direct, authenticated SSH connections instead of a central clipboard server or cloud account. A settings window and independent system tray control let you select peers, configure content types, and pause synchronization.
 
-> **Development candidate:** The offline regression suite and a five-desktop migration/rollback acceptance have passed. Hosted regression jobs passed on Ubuntu 24.04 and Debian Trixie on both GitHub and GitLab, with 82% combined Python line/branch coverage. Dependency review and release checks remain pending. No stable release is available yet.
+> **Version 1.0.0:** The offline regression suite and a five-desktop migration/rollback acceptance have passed. Hosted regression jobs passed on Ubuntu 24.04 and Debian Trixie on both GitHub and GitLab, with 82% combined Python line/branch coverage. Comprehensive dependency vulnerability review and actual graphical login startup verification remain outstanding. See the [security policy](SECURITY.md) for limitations.
 
 ![Peer settings with synthetic computers](docs/screenshots/peers.png)
 
@@ -29,7 +29,7 @@ Linux graphical session, systemd user services, CopyQ with its own login startup
 
 See [installation and prerequisites](INSTALL.md) and [platform notes](docs/platforms.md) before installing. Standalone migration was exercised on Debian-family and openSUSE desktops, including ARM64. This is limited field testing, not certification of all platform combinations or a fresh login test.
 
-## Quick start (candidate testing only)
+## Quick start
 
 From an independently reviewed source directory, in your graphical session:
 
@@ -54,7 +54,7 @@ Open `~/.local/bin/copyq-lan-settings`, add trusted peers, verify their SSH host
 | [Troubleshooting](docs/troubleshooting.md) | Startup, connectivity, file transfers and recovery |
 | [Security and privacy](SECURITY.md) | Trust model, limitations, safe reporting |
 | [Contributing](CONTRIBUTING.md) | Local tests, CI, review and manifests |
-| [Changelog](CHANGELOG.md) | Unreleased candidate history |
+| [Changelog](CHANGELOG.md) | Release history |
 
 ## Testing and license
 

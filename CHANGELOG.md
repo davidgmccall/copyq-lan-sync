@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — 1.0.0 candidate
+## 1.0.0
 
 - Direct SSH-based peer clipboard synchronization, text/image/file policies,
   peer settings GUI, tray controls and manual storage cleanup.
@@ -26,6 +26,6 @@ testing and a five-desktop deployment exercise, including legacy adoption,
 rollback and reinstallation. All 20 directional SSH hostname probes passed
 after a retest; users reported normal functionality. Actual graphical login
 startup and exhaustive payload tests remain separate from these probes.
-The initial public commit passed hosted regression jobs on Ubuntu 24.04 and Debian Trixie on GitHub and GitLab, with 82% combined Python line/branch coverage. Dependency vulnerability review and stable release remain pending.
+The initial public commit passed hosted regression jobs on Ubuntu 24.04 and Debian Trixie on GitHub and GitLab, with 82% combined Python line/branch coverage. The documentation revision also passed hosted CI on both platforms. Comprehensive dependency vulnerability review remains outstanding.
 
 - Added CI status and coverage badges and documented private vulnerability reporting routes.

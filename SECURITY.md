@@ -2,8 +2,7 @@
 
 ## Status and trust boundary
 
-This is a pre-release candidate. A targeted source review and offline hardening tests have been completed; a limited five-desktop migration and connectivity exercise has passed. Independent review, comprehensive dependency vulnerability review and actual login startup verification remain pending. No stable release
-is supported yet. Use only trusted Linux accounts and machines. Clipboard
+Version 1.0.0 is the initial public release version. A targeted source review and offline hardening tests have been completed; a limited five-desktop migration and connectivity exercise has passed. Independent review, comprehensive dependency vulnerability review and actual login startup verification remain pending. Vulnerability reports for 1.0.0 are welcome; no fixed support period or response time is promised. Use only trusted Linux accounts and machines. Clipboard
 sharing inherently extends the confidentiality boundary to every authorized
 recipient and its clipboard/history storage.
 
@@ -45,9 +44,9 @@ beyond the OS/SSH trust model.
 
 Do not post credentials, exploit payloads containing personal data, private
 network details, clipboard contents or unredacted logs in public issues.
-Report vulnerabilities privately through the [GitHub security advisories page](https://github.com/davidgmccall/copyq-lan-sync/security/advisories) using **Report a vulnerability** when enabled. This is the preferred reporting channel for both mirrors. If the form is unavailable, a [GitLab confidential issue](https://gitlab.com/davidgmccall-group/copyq-lan-sync/-/issues/new) is an alternative only if you explicitly select **Confidential** before submitting and confirm the visibility. Do not attach sensitive files to a GitLab issue: uploads in public projects can be accessible by URL even when the issue is confidential. Otherwise open a minimal public issue asking for a private contact method, without reproduction details.
+Report vulnerabilities privately through the [GitHub security advisories page](https://github.com/davidgmccall/copyq-lan-sync/security/advisories) using **Report a vulnerability**. This is the preferred reporting channel for both mirrors. If the form is unavailable, a [GitLab confidential issue](https://gitlab.com/davidgmccall-group/copyq-lan-sync/-/issues/new) is an alternative only if you explicitly select **Confidential** before submitting and confirm the visibility. Do not attach sensitive files to a GitLab issue: uploads in public projects can be accessible by URL even when the issue is confidential. Otherwise open a minimal public issue asking for a private contact method, without reproduction details.
 
-Include the affected version or commit, a synthetic reproduction, impact and relevant redacted diagnostics. Please coordinate disclosure with the maintainer and avoid posting sensitive details publicly before remediation. No guaranteed response time is promised. The reporting channel must be enabled and verified before a stable release.
+Include the affected version or commit, a synthetic reproduction, impact and relevant redacted diagnostics. Please coordinate disclosure with the maintainer and avoid posting sensitive details publicly before remediation. No guaranteed response time is promised. The maintainer confirmed configuration of private vulnerability reporting; actual report submission has not been tested.
 
 See [security review](docs/security-review.md) for the hardening changes,
 remaining risks and release gates.
