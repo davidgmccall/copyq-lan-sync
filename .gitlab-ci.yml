@@ -1,0 +1,24 @@
+stages: [test]
+regression:
+  stage: test
+  image: $DISTRO
+  parallel:
+    matrix:
+      - DISTRO: ['ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09', 'debian:trixie@sha256:9c6e381421d0f48d1b8133e573f33c185ee16cbf505eda9c4a8a4791b25ea8a6']
+  variables:
+    CQ_DISPOSABLE_CI: 'yes'
+  before_script:
+    - bash ci/bootstrap-debian.bash
+  script:
+    - bash test.bash --coverage
+    - dpkg-query -W > ci-reports/os-packages.tsv
+  coverage: '/^TOTAL\s+\d+\s+\d+\s+\d+\s+\d+\s+(\d+(?:\.\d+)?%)/'
+  artifacts:
+    when: on_success
+    expire_in: 14 days
+    paths:
+      - ci-reports/
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: ci-reports/coverage.xml

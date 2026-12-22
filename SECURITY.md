@@ -1,0 +1,54 @@
+# Security and privacy
+
+## Status and trust boundary
+
+This is a pre-release candidate. A targeted source review and offline hardening tests have been completed; a limited five-desktop migration and connectivity exercise has passed. Independent review, comprehensive dependency vulnerability review and actual login startup verification remain pending. No stable release
+is supported yet. Use only trusted Linux accounts and machines. Clipboard
+sharing inherently extends the confidentiality boundary to every authorized
+recipient and its clipboard/history storage.
+
+Transfers use authenticated, encrypted SSH with strict host-key checking,
+expected destination short-hostname verification and restricted connection
+options. The current implementation accepts only RFC1918 IPv4 destinations
+(with additional conservative host-address restrictions), but private IPv4
+is not proof of LAN isolation. Use firewall and SSH account policies to
+restrict access. No new network listener or automatic peer discovery is used.
+
+**An outgoing peer list is not an inbound authentication policy.** A remote
+account with SSH access as the local desktop user may invoke the receive
+helper or access other local user files. A same-user process is also inside
+the trust boundary. Disabling or removing a peer does not revoke SSH keys.
+SSH authorization must be administered independently. This project does not
+provide end-to-end encrypted history, isolation against malicious trusted
+peers, a restricted SSH account sandbox, or a guarantee of sender identity
+beyond the OS/SSH trust model.
+
+## Data handling
+
+- Clipboard payloads are transmitted as framed input, not command-line arguments.
+  Logging is designed to omit payloads; metadata such as peer addresses and
+  operational outcomes may appear. No absolute claim of secret safety is made.
+- Marked hidden/secret/owned events are skipped, but other applications may not
+  mark secrets. Pause synchronization before copying credentials, tokens or
+  other confidential data. Never paste SSH passwords into the shared clipboard.
+- Each account owns private settings, received bundles, logs and installer
+  records. The GUI does not intentionally store SSH passwords or private keys.
+  CopyQ history and received files can persist after pause/uninstall.
+- Supported file events are bounded and validated; received files are never
+  automatically executed by this application. Treat pasted/downloaded files
+  as untrusted, including files from familiar peers. No antivirus is included.
+- The checksum manifest detects source changes relative to a trusted expected
+  hash; it is not a signature or proof of publisher identity. Review source,
+  distribution provenance and system dependencies before installation.
+
+## Reporting
+
+Do not post credentials, exploit payloads containing personal data, private
+network details, clipboard contents or unredacted logs in public issues.
+If a private vulnerability reporting mechanism is available on the repository,
+use it. Until the maintainer establishes a private reporting channel, open a
+minimal issue asking for a private contact method, without vulnerability
+reproduction details. The final release must document that channel and policy.
+
+See [security review](docs/security-review.md) for the hardening changes,
+remaining risks and release gates.

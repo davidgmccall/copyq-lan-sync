@@ -1,0 +1,12 @@
+[Unit]
+Description=CopyQ LAN Sync tray control
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+EnvironmentFile=%t/copyq-lan-sync.env
+ExecStart=/usr/bin/python3 -I -B %h/.local/lib/copyq-lan-sync/tray.py
+Restart=no
+UMask=0077
+StandardOutput=append:%h/.logs/copyq-lan-sync-%H-tray.log
+StandardError=inherit

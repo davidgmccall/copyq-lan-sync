@@ -1,0 +1,21 @@
+[run]
+branch = True
+relative_files = True
+source = .
+omit =
+    test_*.py
+    fixtures.py
+[report]
+fail_under = 80
+include =
+    filesync.py
+    gui.py
+    live.py
+    peer.py
+    service.py
+    settings.py
+    storage.py
+    tray.py
+    installer.py
+    startup.py
+show_missing = True

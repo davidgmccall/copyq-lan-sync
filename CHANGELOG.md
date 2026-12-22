@@ -1,0 +1,30 @@
+# Changelog
+
+## Unreleased — 1.0.0 candidate
+
+- Direct SSH-based peer clipboard synchronization, text/image/file policies,
+  peer settings GUI, tray controls and manual storage cleanup.
+- Generalized private IPv4 peer configuration; no personal defaults or
+  preconfigured peers. Existing version-1 configuration remains readable.
+- Shared offline test runner and GitHub Actions/GitLab CI definitions.
+- Per-user managed installer, legacy adoption, upgrade, rollback, repair and
+  uninstall with private-data preservation.
+- Public-facing documentation, architecture, synthetic GUI screenshots,
+  reporting templates and GPL-3.0-or-later license.
+
+- Hardened socket frame deadlines, nested file metadata rejection, private
+  command backup validation and received-storage path checks.
+
+- Removed unused imports and shadowed diagnostic code; preserve GUI dependency
+  validation and exact legacy service migration compatibility.
+
+- Reuse a single settings window per Linux user, including repeated tray or
+  application-menu launches; request window restoration and focus.
+
+The standalone installer and corrected settings window passed local regression
+testing and a five-desktop deployment exercise, including legacy adoption,
+rollback and reinstallation. All 20 directional SSH hostname probes passed
+after a retest; users reported normal functionality. Actual graphical login
+startup and exhaustive payload tests remain separate from these probes.
+Hosted CI, dependency review, provenance confirmation and stable release
+remain pending.

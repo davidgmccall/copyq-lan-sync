@@ -1,0 +1,16 @@
+[Unit]
+Description=CopyQ LAN Sync (direct peer clipboard synchronization)
+PartOf=graphical-session.target
+
+[Service]
+Type=notify
+NotifyAccess=main
+EnvironmentFile=%t/copyq-lan-sync.env
+ExecStart=/usr/bin/python3 -I -B %h/.local/lib/copyq-lan-sync/service.py run
+TimeoutStartSec=140
+TimeoutStopSec=45
+KillMode=mixed
+Restart=no
+UMask=0077
+StandardOutput=append:%h/.logs/copyq-lan-sync-%H-peer.log
+StandardError=inherit

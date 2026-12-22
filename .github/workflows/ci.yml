@@ -1,0 +1,39 @@
+name: Offline regression
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: ['ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09', 'debian:trixie@sha256:9c6e381421d0f48d1b8133e573f33c185ee16cbf505eda9c4a8a4791b25ea8a6']
+    container: ${{ matrix.distro }}
+    steps:
+      - name: Prepare checkout
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install test dependencies
+        env:
+          CQ_DISPOSABLE_CI: 'yes'
+        run: bash ci/bootstrap-debian.bash
+      - name: Run shared offline suite
+        run: |
+          bash test.bash --coverage
+          dpkg-query -W > ci-reports/os-packages.tsv
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: success()
+        with:
+          name: coverage-${{ strategy.job-index }}
+          path: ci-reports/
+          if-no-files-found: error
+          retention-days: 14

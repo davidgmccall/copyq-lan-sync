@@ -1,0 +1,454 @@
+#!/usr/bin/env python3
+"""CQ4a desktop settings and independent user service controller."""
+import datetime
+import errno
+import os
+from pathlib import Path
+import queue
+import shutil
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import threading
+import time
+import tkinter as tk
+from tkinter import ttk, messagebox, simpledialog
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import peer
+import settings
+import service
+import storage
+
+PYTHON = '/usr/bin/python3'
+HERE = Path(__file__).resolve().parent
+
+
+def authorization_args(host, user, ip):
+    settings.hostname(host)
+    if user == 'root':
+        raise ValueError('Use a non-root SSH account')
+    user, ip = peer.endpoint(user, ip)
+    args = peer.ssh_args(user, ip, remote='hostname -s')
+    # Use the same connection policy except permit interactive authentication.
+    opts = args[1:args.index('--')]
+    opts = ['BatchMode=no' if x=='BatchMode=yes' else x for x in opts]
+    # ssh-copy-id accepts -o options and -p/-i, not ssh's -T or -4 switches.
+    opts = [x for x in opts if x not in ('-T','-4')]
+    return ['ssh-copy-id','-o','AddressFamily=inet',*opts,user+'@'+ip]
+
+
+def terminal_args(command):
+    if shutil.which('konsole'):
+        return ['konsole','--nofork','-e',*command]
+    if shutil.which('xterm'):
+        return ['xterm','-e',*command]
+    if shutil.which('x-terminal-emulator'):
+        return ['x-terminal-emulator','-e',*command]
+    raise ValueError('No supported terminal emulator found')
+
+
+def audit(message):
+    # Only call with validated host identity or fixed status messages; never input or terminal output.
+    try:
+        local = peer.socket.gethostname().split('.')[0]
+        settings.hostname(local)
+        path = Path.home()/'.logs'/('copyq-lan-sync-'+local+'-settings.log')
+        path.parent.mkdir(mode=0o700,exist_ok=True)
+        fd = os.open(path,os.O_WRONLY|os.O_APPEND|os.O_CREAT|os.O_NOFOLLOW,0o600)
+        with os.fdopen(fd,'a') as f:
+            f.write(datetime.datetime.now().astimezone().isoformat(timespec='seconds')+' '+message+'\n')
+    except (OSError, ValueError):
+        pass
+
+
+def authorize(host,user,ip):
+    args = authorization_args(host,user,ip)
+    print('SSH key setup for '+host+' ('+user+'@'+ip+')')
+    print('Verify any new SSH host fingerprint on the destination before accepting it.')
+    print('Type passwords at the terminal prompt; do not copy passwords to the clipboard.')
+    print('This adds your existing public key. It does not store a password.')
+    try:
+        strict = peer.ssh_args(user,ip,remote='hostname -s')
+        interactive = [{'BatchMode=yes':'BatchMode=no','StrictHostKeyChecking=yes':'StrictHostKeyChecking=ask'}.get(a,a) for a in strict]
+        audit('RUN: interactive SSH hostname check '+host)
+        login = subprocess.run(interactive,stdout=subprocess.PIPE)
+        if login.returncode or login.stdout.strip()!=host.encode('ascii'):
+            print('WARN: login or hostname verification failed. No key was installed.')
+            audit('WARN: SSH hostname verification failed '+host)
+        else:
+            audit('RUN: ssh-copy-id '+host)
+            rc = subprocess.call(args)
+            if rc == 0:
+                p = subprocess.run(strict,capture_output=True,timeout=10)
+                result='PASS: authenticated to expected peer' if p.returncode==0 and p.stdout.strip()==host.encode() else 'WARN: authentication or hostname check failed'
+                print(result); audit(result+' '+host)
+            else:
+                print('SSH key setup did not complete.'); audit('WARN: ssh-copy-id failed '+host)
+    except (OSError,subprocess.TimeoutExpired):
+        print('SSH key setup or connection test failed.'); audit('WARN: SSH key setup failed '+host)
+    input('Press Enter to close this terminal.')
+
+
+class Window:
+    def __init__(self, root, local, config):
+        self.root, self.local = root, local
+        self.auth_proc = None
+        self.busy = False
+        self.results = queue.Queue()
+        self.entries = {}; self.controls = []; self.statuses = {}; self.row_controls = []
+        root.title('CopyQ LAN Sync — '+local)
+        root.minsize(850, 470)
+        root.columnconfigure(0, weight=1)
+        outer = ttk.Frame(root,padding=18); outer.grid(sticky='nsew'); outer.columnconfigure(0,weight=1)
+        ttk.Label(outer,text='CopyQ LAN Sync',font=('TkDefaultFont',18,'bold')).grid(sticky='w')
+        ttk.Label(outer,text='Local computer: '+local+'  •  Direct SSH  •  No central server').grid(sticky='w',pady=(2,12))
+        tabs=ttk.Notebook(outer); tabs.grid(sticky='ew')
+        peer_tab=ttk.Frame(tabs,padding=4); peer_tab.columnconfigure(0,weight=1)
+        options_tab=ttk.Frame(tabs,padding=8); options_tab.columnconfigure(0,weight=1)
+        tabs.add(peer_tab,text='Peers'); tabs.add(options_tab,text='Preferences')
+        storage_tab=ttk.Frame(tabs,padding=8); storage_tab.columnconfigure(0,weight=1)
+        tabs.add(storage_tab,text='Storage')
+        table = ttk.LabelFrame(peer_tab,text='Outgoing peers',padding=10); table.grid(sticky='ew'); table.columnconfigure(0,weight=1)
+        self.canvas=tk.Canvas(table,height=165,highlightthickness=0)
+        bar=ttk.Scrollbar(table,orient='vertical',command=self.canvas.yview)
+        self.canvas.configure(yscrollcommand=bar.set); self.canvas.grid(row=0,column=0,sticky='ew'); bar.grid(row=0,column=1,sticky='ns')
+        self.table=ttk.Frame(self.canvas); self.table.columnconfigure(2,weight=1)
+        self.canvas_window=self.canvas.create_window((0,0),window=self.table,anchor='nw')
+        self.table.bind('<Configure>',lambda e:self.canvas.configure(scrollregion=self.canvas.bbox('all')))
+        self.canvas.bind('<Configure>',lambda e:self.canvas.itemconfigure(self.canvas_window,width=e.width))
+        add=ttk.Button(table,text='Add peer…',command=self.prompt_add); add.grid(row=1,column=0,sticky='w',pady=(8,0)); self.controls.append(add)
+        self.build_rows(config['peers'])
+        self.policy_vars = {}
+        prefs = ttk.LabelFrame(options_tab,text='Synchronization preferences (send and receive)',padding=8)
+        prefs.grid(sticky='ew',pady=(8,0))
+        for col,(key,label) in enumerate((('text','Text'),('images','Images'),('files','Files'))):
+            v=tk.BooleanVar(value=config['policy'][key]); self.policy_vars[key]=v
+            w=ttk.Checkbutton(prefs,text=label,variable=v); w.grid(row=0,column=col,sticky='w',padx=(0,18)); self.controls.append(w)
+        for col,(key,label,lo,hi) in enumerate((('file_mib','File bundle limit (MiB)',1,16),('storage_mib','Received storage (MiB)',16,4096))):
+            v=tk.StringVar(value=str(config['policy'][key])); self.policy_vars[key]=v
+            box=ttk.Frame(prefs); box.grid(row=1,column=col,sticky='w',padx=(0,18))
+            ttk.Label(box,text=label).pack(side='left')
+            w=ttk.Spinbox(box,from_=lo,to=hi,textvariable=v,width=6,exportselection=False); w.pack(side='left'); self.controls.append(w)
+        self.policy_vars['retention_days']=tk.StringVar(value=str(config['policy']['retention_days']))
+        self.storage_info=tk.StringVar(value='Click Refresh usage to inspect received-file storage.')
+        ttk.Label(storage_tab,textvariable=self.storage_info,wraplength=700).grid(sticky='w',pady=(5,8))
+        row=ttk.Frame(storage_tab); row.grid(sticky='w')
+        ttk.Label(row,text='Keep files for at least (days):').pack(side='left')
+        w=ttk.Spinbox(row,from_=1,to=3650,textvariable=self.policy_vars['retention_days'],width=7,exportselection=False); w.pack(side='left',padx=8); self.controls.append(w)
+        row=ttk.Frame(storage_tab); row.grid(sticky='w',pady=8)
+        for label,cmd in [('Refresh usage',self.storage_usage),('Preview cleanup…',self.storage_preview)]:
+            w=ttk.Button(row,text=label,command=cmd); w.pack(side='left',padx=(0,8)); self.controls.append(w)
+            if label.startswith('Preview'): self.cleanup_button=w
+        ttk.Label(storage_tab,text='Manual cleanup only. Pause sync before previewing. Files referenced by CopyQ history or current clipboard are protected. Do not copy, paste or edit history during cleanup.',wraplength=700).grid(sticky='w',pady=(0,6))
+        ttk.Label(storage_tab,text='Cleanup affects received copies only, not original files or CopyQ history. Save settings to retain the age preference.',wraplength=700).grid(sticky='w')
+        self.selection=tk.BooleanVar(value=config['selection'])
+        w=ttk.Checkbutton(options_tab,text='Forward highlighted primary selections as text',variable=self.selection); w.grid(sticky='w',pady=(5,2)); self.controls.append(w)
+        self.autostart=tk.BooleanVar(value=service.autostart_enabled())
+        w=ttk.Checkbutton(options_tab,text='Start synchronization automatically at graphical login',variable=self.autostart); w.grid(sticky='w'); self.controls.append(w)
+        ttk.Label(options_tab,text='Peer switches and removal affect outgoing sends only; SSH authorization is unchanged.',wraplength=710).grid(sticky='w',pady=(0,4))
+        ttk.Label(options_tab,text='Passwords are never stored. Type SSH passwords in the terminal, not the clipboard.',wraplength=710).grid(sticky='w')
+        actions=ttk.Frame(outer); actions.grid(sticky='ew',pady=12)
+        for label,cmd in [('Save settings',self.save),('Test connections',self.test),('Local SSH fingerprint',self.fingerprint),('Start / Resume',self.start),('Pause / Stop',self.stop)]:
+            w=ttk.Button(actions,text=label,command=cmd); w.pack(side='left',padx=(0,6)); self.controls.append(w)
+            if label=='Pause / Stop': self.stop_button=w
+            if label=='Start / Resume': self.start_button=w
+        self.status=tk.StringVar(value='Save settings, then start synchronization.')
+        ttk.Label(outer,textvariable=self.status,wraplength=710).grid(sticky='w')
+        self.service_status=tk.StringVar(value='Checking background service…')
+        ttk.Label(outer,textvariable=self.service_status).grid(sticky='w',pady=(5,0))
+        ttk.Label(outer,text='Closing settings leaves synchronization running. Save applies changes to the background service.',wraplength=710).grid(sticky='w')
+        root.protocol('WM_DELETE_WINDOW',self.close)
+        self.current_state=service.state()
+        self.refresh()
+        root.after(800,self.tick)
+
+    def row_values(self):
+        return {h:{'user':u.get().strip(),'address':a.get().strip(),'enabled':e.get()} for h,(u,a,e) in self.entries.items()}
+
+    def build_rows(self, peers):
+        for w in self.table.winfo_children(): w.destroy()
+        self.entries={}; self.statuses={}; self.row_controls=[]
+        for col,label in enumerate(('Computer','SSH username','LAN IPv4 (blank = lookup)','Send','Connection')):
+            ttk.Label(self.table,text=label).grid(row=0,column=col,sticky='w',padx=4,pady=(0,6))
+        for row,(host,p) in enumerate(peers.items(),1):
+            u=tk.StringVar(value=p['user']); a=tk.StringVar(value=p['address']); e=tk.BooleanVar(value=p['enabled'])
+            self.entries[host]=(u,a,e)
+            ttk.Label(self.table,text=host).grid(row=row,column=0,sticky='w',padx=4,pady=5)
+            for col,v,width in ((1,u,12),(2,a,18)):
+                w=ttk.Entry(self.table,textvariable=v,width=width,exportselection=False); w.grid(row=row,column=col,sticky='ew',padx=4); self.row_controls.append(w)
+            w=ttk.Checkbutton(self.table,variable=e); w.grid(row=row,column=3,padx=4); self.row_controls.append(w)
+            status=tk.StringVar(value='Not tested'); self.statuses[host]=status
+            ttk.Label(self.table,textvariable=status,width=17).grid(row=row,column=4,sticky='w',padx=4)
+            w=ttk.Button(self.table,text='SSH key…',command=lambda h=host:self.key(h)); w.grid(row=row,column=5,padx=4); self.row_controls.append(w)
+            w=ttk.Button(self.table,text='Remove',command=lambda h=host:self.prompt_remove(h)); w.grid(row=row,column=6,padx=4); self.row_controls.append(w)
+
+    def add_peer(self, host, user, address=''):
+        host=settings.hostname(host)
+        peers=self.row_values()
+        if host==self.local or host in peers: raise ValueError('Peer is already listed or is this computer')
+        peers[host]={'user':user,'address':address,'enabled':True}
+        settings.validate({'version':1,'host':self.local,'selection':self.selection.get(),'peers':peers},self.local)
+        self.build_rows(peers); self.refresh(); self.canvas.yview_moveto(1)
+
+    def prompt_add(self):
+        host=simpledialog.askstring('Add peer','Short hostname of the new computer (as shown by hostname -s):',parent=self.root)
+        if host is None: return
+        host=host.strip()
+        user=simpledialog.askstring('Add peer','Non-root SSH username:',parent=self.root)
+        if user is None: return
+        addr=simpledialog.askstring('Add peer','LAN IPv4 address (blank = hostname lookup):',parent=self.root)
+        if addr is None: return
+        try: self.add_peer(host,user.strip(),addr.strip())
+        except ValueError as exc: messagebox.showerror('Add peer',str(exc),parent=self.root)
+
+    def remove_peer(self,host):
+        peers=self.row_values(); peers.pop(host); self.build_rows(peers); self.refresh()
+
+    def prompt_remove(self,host):
+        if messagebox.askyesno('Remove peer','Stop sending to '+host+'? This does not revoke its SSH keys or block inbound delivery.',parent=self.root):
+            self.remove_peer(host)
+
+    def snapshot(self):
+        policy={k:v.get() for k,v in self.policy_vars.items()}
+        for k in ('file_mib','storage_mib','retention_days'):
+            try: policy[k]=int(policy[k])
+            except ValueError: raise ValueError('Enter whole-number limits and retention days') from None
+        return settings.validate({'version':1,'host':self.local,'selection':self.selection.get(), 'peers':self.row_values(),'policy':policy},self.local)
+
+    def save(self, restart=True):
+        try:
+            settings.save(self.snapshot(),self.local)
+            service.set_autostart(self.autostart.get())
+            if restart and service.state() in ('active','activating','reloading'):
+                service.action('restart')
+        except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as exc:
+            messagebox.showerror('Settings','Could not apply all settings: '+str(exc),parent=self.root); return False
+        audit('PASS: saved local settings'); self.status.set('Saved local settings. Running service will use the changes.'); return True
+
+    def refresh(self):
+        for w in self.controls+self.row_controls:
+            w.configure(state='disabled' if self.busy else 'normal')
+        active=self.current_state in ('active','activating','reloading')
+        unavailable=self.current_state in ('unavailable','deactivating')
+        self.start_button.configure(state='disabled' if active or unavailable or self.busy else 'normal')
+        self.stop_button.configure(state='normal' if active and not self.busy else 'disabled')
+        self.cleanup_button.configure(state='normal' if self.current_state in ('inactive','failed') and not self.busy else 'disabled')
+        self.service_status.set('Background service: '+self.current_state+(' (ready)' if self.current_state=='active' else ''))
+
+    def test(self):
+        try: config=self.snapshot()
+        except ValueError as exc: messagebox.showerror('Settings',str(exc),parent=self.root); return
+        self.busy=True; self.refresh(); self.status.set('Testing SSH connections…')
+        for v in self.statuses.values(): v.set('Testing…')
+        def worker():
+            try:
+                peer.activate_settings(config,self.local)
+                from concurrent.futures import ThreadPoolExecutor
+                with ThreadPoolExecutor(max_workers=4) as pool:
+                    jobs={h:pool.submit(peer.check_mesh_peer,p['user'],h) for h,p in config['peers'].items()}
+                    for h,f in jobs.items():
+                        result=f.result(); audit(result)
+                        self.results.put((h,'Connected' if result.startswith('PASS:') else 'Check SSH/address'))
+            except Exception:
+                self.results.put(('!','Connection test failed.'))
+            finally:
+                self.results.put(('!','Connection test finished.'))
+        threading.Thread(target=worker,daemon=True).start()
+
+    @staticmethod
+    def storage_text(counts):
+        bundles, files, used=counts
+        return f'{files} received files in {bundles} bundles; {used/1048576:.2f} MiB stored.'
+
+    def storage_work(self, kind, fn):
+        if self.busy: return
+        self.storage_deleting=(kind=='done')
+        self.busy=True; self.refresh(); self.storage_info.set('Checking received-file storage…')
+        def worker():
+            try: self.results.put(('storage-'+kind,fn()))
+            except Exception as exc:
+                # Never put filenames, paths or clipboard contents in the UI/log.
+                audit('WARN: storage operation failed ('+type(exc).__name__+')')
+                self.results.put(('storage-error',kind))
+        threading.Thread(target=worker,daemon=True).start()
+
+    def storage_usage(self):
+        self.storage_work('usage',lambda:storage.summary(storage.inventory()))
+
+    def storage_preview(self):
+        try: days=self.snapshot()['policy']['retention_days']
+        except ValueError as exc: messagebox.showerror('Storage',str(exc),parent=self.root); return
+        self.storage_work('preview',lambda:(days,storage.preview(days)))
+
+    def storage_result(self, kind, result):
+        self.storage_deleting=False
+        self.busy=False; self.refresh()
+        if kind=='storage-error':
+            self.storage_info.set('Storage check or cleanup failed. No further deletion attempted. Pause sync, keep CopyQ running, and refresh usage.')
+        elif kind=='storage-usage': self.storage_info.set(self.storage_text(result))
+        elif kind=='storage-done':
+            self.storage_info.set('Removed: '+self.storage_text(result)); audit('PASS: manual received-storage cleanup; bundles='+str(result[0])+' files='+str(result[1])+' bytes='+str(result[2]))
+        elif kind=='storage-preview':
+            days,(counts,approved,protected)=result
+            self.storage_info.set(self.storage_text(counts)+f' {protected} bundles protected by CopyQ.')
+            if not approved:
+                messagebox.showinfo('Storage','No eligible unreferenced bundles to remove.',parent=self.root); return
+            detail=self.storage_text(storage.summary(approved))
+            if messagebox.askyesno('Confirm permanent cleanup',detail+'\n\nPermanently delete these unreferenced received copies? CopyQ references will be checked again. Do not copy, paste, or edit history until finished. Files used outside CopyQ may still be referenced by other applications.',parent=self.root):
+                self.storage_work('done',lambda:storage.cleanup(approved,days))
+
+    def fingerprint(self):
+        try:
+            p=subprocess.run(['ssh-keygen','-lf','/etc/ssh/ssh_host_ed25519_key.pub'],capture_output=True,text=True,timeout=5)
+            value=p.stdout.strip() if p.returncode==0 else 'Local ED25519 host key unavailable.'
+        except (OSError,subprocess.TimeoutExpired): value='Local ED25519 host key unavailable.'
+        messagebox.showinfo('Local SSH host key',value,parent=self.root)
+
+    def key(self,host):
+        try:
+            config=self.snapshot(); peer.activate_settings(config,self.local)
+            user=config['peers'][host]['user']; ip=peer.resolve_peer(user,host)
+            if not ip: raise ValueError('Peer address could not be resolved; enter its numeric LAN IP.')
+            cmd=terminal_args([PYTHON,'-I','-B',str(HERE/'gui.py'),'--authorize',host,user,ip])
+            if not messagebox.askokcancel('SSH key setup','Open a terminal to authorize '+host+'? Verify its host fingerprint before accepting a new key. Type passwords, do not copy them.',parent=self.root): return
+            self.auth_proc=subprocess.Popen(cmd,start_new_session=True)
+            self.busy=True; self.refresh()
+            self.status.set('Finish SSH key setup in the terminal, then test connections.')
+        except (OSError,ValueError) as exc: messagebox.showerror('SSH key setup',str(exc),parent=self.root)
+
+    def start(self):
+        if self.busy or not self.save(restart=False): return
+        try:
+            service.action('start'); audit('RUN: user service start'); self.status.set('Starting background synchronization…')
+            self.current_state='activating'; self.refresh()
+        except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as exc: messagebox.showerror('Start',str(exc),parent=self.root)
+
+    def stop(self):
+        try:
+            service.action('stop'); audit('RUN: user service stop'); self.status.set('Pausing synchronization. CopyQ stays running.')
+            self.current_state='deactivating'; self.refresh()
+        except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as exc: messagebox.showerror('Stop',str(exc),parent=self.root)
+
+    def close(self):
+        if getattr(self,'storage_deleting',False):
+            self.status.set('Finish storage cleanup before closing settings.'); return
+        self.root.destroy()
+
+    def tick(self):
+        if self.auth_proc is not None and self.auth_proc.poll() is not None:
+            self.auth_proc=None; self.busy=False
+            self.status.set('SSH terminal closed. Test connections to confirm.')
+        while True:
+            try: h,msg=self.results.get_nowait()
+            except queue.Empty: break
+            if h=='!': self.busy=False; self.status.set(msg)
+            elif h.startswith('storage-'): self.storage_result(h,msg)
+            elif h in self.statuses: self.statuses[h].set(msg)
+        self.current_state=service.state(); self.refresh()
+        self.root.after(1000,self.tick)
+
+
+# Linux abstract UNIX sockets provide atomic single ownership and disappear
+# when the last descriptor closes, including after abnormal process exit.
+# No configuration or clipboard data is exchanged; both ends check the UID.
+def same_user(sock):
+    _, uid, _ = struct.unpack('3i', sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize('3i')))
+    return uid == os.getuid()
+
+
+def settings_instance(address=None):
+    address = address if address is not None else '\0copyq-lan-sync-settings-v1-' + str(os.getuid())
+    deadline = time.monotonic() + 2
+    while True:
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            listener.bind(address)
+        except OSError as exc:
+            listener.close()
+            if exc.errno != errno.EADDRINUSE:
+                raise
+        else:
+            try:
+                listener.listen(32)
+                listener.setblocking(False)
+                return listener
+            except BaseException:
+                listener.close()
+                raise
+        # Another instance owns the address. It may still be starting or
+        # closing; retry the atomic bind if its listener is not ready.
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.settimeout(0.2)
+            try:
+                client.connect(address)
+            except OSError as exc:
+                if exc.errno not in (errno.ECONNREFUSED, errno.EAGAIN, errno.ETIMEDOUT) and not isinstance(exc, TimeoutError):
+                    raise
+                if time.monotonic() >= deadline:
+                    raise RuntimeError('Settings activation timed out') from None
+                time.sleep(0.05)
+                continue
+            if not same_user(client):
+                raise ValueError('Settings activation endpoint belongs to another user')
+            return None
+
+
+def raise_settings(root):
+    # Tk's window-manager requests are best effort on Wayland. Never force
+    # compositor focus or interfere with an active modal dialog.
+    root.deiconify()
+    grabbed = root.grab_current()
+    target = grabbed.winfo_toplevel() if grabbed is not None else root
+    target.lift()
+    target.focus_set()
+
+
+def poll_settings(listener, root):
+    requested = False
+    for _ in range(32):
+        try:
+            client, _ = listener.accept()
+        except BlockingIOError:
+            break
+        with client:
+            try:
+                requested = same_user(client) or requested
+            except OSError:
+                continue
+    if requested:
+        try:
+            raise_settings(root)
+        except tk.TclError:
+            pass  # A closing window or compositor may reject a focus request.
+    root.after(100, poll_settings, listener, root)
+
+
+def main():
+    os.umask(0o077)
+    if len(sys.argv)==5 and sys.argv[1]=='--authorize':
+        authorize(*sys.argv[2:]); return
+    if len(sys.argv)!=1: raise SystemExit(2)
+    try:
+        listener = settings_instance()
+    except (OSError, ValueError, RuntimeError):
+        audit('WARN: settings instance activation unavailable')
+        print('Settings activation unavailable; close the existing window and retry.', file=sys.stderr)
+        return 1
+    if listener is None:
+        return 0
+    with listener:
+        root=tk.Tk()
+        try:
+            local,_=peer.local_mesh()
+            window=Window(root,local,settings.load(local))
+            for sig in (signal.SIGINT,signal.SIGTERM):
+                signal.signal(sig,lambda *_: root.after(0,window.close))
+        except (OSError,ValueError) as exc:
+            messagebox.showerror('CopyQ LAN Sync',str(exc),parent=root); root.destroy(); return
+        root.after(0, poll_settings, listener, root)
+        root.mainloop()
+
+if __name__=='__main__': sys.exit(main())

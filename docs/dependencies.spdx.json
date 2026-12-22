@@ -1,0 +1,272 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "CopyQ-LAN-Sync-declared-dependencies",
+  "documentNamespace": "https://example.org/spdx/copyq-lan-sync/cq8f3a-declared-dependencies",
+  "creationInfo": {
+    "created": "2026-12-22T03:10:00Z",
+    "creators": [
+      "Tool: CopyQ-LAN-Sync-CQ8f3a"
+    ]
+  },
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-CopyQLANSync",
+      "name": "CopyQ LAN Sync",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "GPL-3.0-or-later",
+      "copyrightText": "Copyright (c) 2026 CopyQ LAN Sync contributors"
+    },
+    {
+      "SPDXID": "SPDXRef-Python",
+      "name": "Python",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "homepage": "https://docs.python.org/3/license.html"
+    },
+    {
+      "SPDXID": "SPDXRef-Tk",
+      "name": "Tcl/Tk",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "homepage": "https://www.tcl-lang.org/"
+    },
+    {
+      "SPDXID": "SPDXRef-PyQt6",
+      "name": "PyQt6",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "GPL-3.0-only",
+      "copyrightText": "NOASSERTION",
+      "homepage": "https://www.riverbankcomputing.com/software/pyqt"
+    },
+    {
+      "SPDXID": "SPDXRef-Qt",
+      "name": "Qt 6",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "homepage": "https://doc.qt.io/qt-6/licensing.html"
+    },
+    {
+      "SPDXID": "SPDXRef-CopyQ",
+      "name": "CopyQ",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "homepage": "https://github.com/hluk/CopyQ"
+    },
+    {
+      "SPDXID": "SPDXRef-OpenSSH",
+      "name": "OpenSSH",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "homepage": "https://www.openssh.com/"
+    },
+    {
+      "SPDXID": "SPDXRef-Systemd",
+      "name": "systemd",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "homepage": "https://systemd.io/"
+    },
+    {
+      "SPDXID": "SPDXRef-Bash",
+      "name": "GNU Bash",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "homepage": "https://www.gnu.org/software/bash/"
+    },
+    {
+      "SPDXID": "SPDXRef-Coreutils",
+      "name": "GNU coreutils",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "homepage": "https://www.gnu.org/software/coreutils/"
+    },
+    {
+      "SPDXID": "SPDXRef-Procps",
+      "name": "procps-ng",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "homepage": "https://gitlab.com/procps-ng/procps"
+    },
+    {
+      "SPDXID": "SPDXRef-Node",
+      "name": "Node.js",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "homepage": "https://nodejs.org/"
+    },
+    {
+      "SPDXID": "SPDXRef-Coverage",
+      "name": "Coverage.py",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "homepage": "https://coverage.readthedocs.io/"
+    },
+    {
+      "SPDXID": "SPDXRef-Xvfb",
+      "name": "Xvfb",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "homepage": "https://www.x.org/"
+    },
+    {
+      "SPDXID": "SPDXRef-Xauth",
+      "name": "xauth",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "homepage": "https://www.x.org/"
+    },
+    {
+      "SPDXID": "SPDXRef-Git",
+      "name": "Git",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "homepage": "https://git-scm.com/"
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-CopyQLANSync"
+    },
+    {
+      "spdxElementId": "SPDXRef-CopyQLANSync",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Python",
+      "comment": "Runtime or platform dependency"
+    },
+    {
+      "spdxElementId": "SPDXRef-CopyQLANSync",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Tk",
+      "comment": "Runtime or platform dependency"
+    },
+    {
+      "spdxElementId": "SPDXRef-CopyQLANSync",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-PyQt6",
+      "comment": "Runtime or platform dependency"
+    },
+    {
+      "spdxElementId": "SPDXRef-CopyQLANSync",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Qt",
+      "comment": "Runtime or platform dependency"
+    },
+    {
+      "spdxElementId": "SPDXRef-CopyQLANSync",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-CopyQ",
+      "comment": "Runtime or platform dependency"
+    },
+    {
+      "spdxElementId": "SPDXRef-CopyQLANSync",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-OpenSSH",
+      "comment": "Runtime or platform dependency"
+    },
+    {
+      "spdxElementId": "SPDXRef-CopyQLANSync",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Systemd",
+      "comment": "Runtime or platform dependency"
+    },
+    {
+      "spdxElementId": "SPDXRef-CopyQLANSync",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Bash",
+      "comment": "Runtime or platform dependency"
+    },
+    {
+      "spdxElementId": "SPDXRef-CopyQLANSync",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Coreutils",
+      "comment": "Runtime or platform dependency"
+    },
+    {
+      "spdxElementId": "SPDXRef-CopyQLANSync",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Procps",
+      "comment": "Runtime or platform dependency"
+    },
+    {
+      "spdxElementId": "SPDXRef-CopyQLANSync",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Node",
+      "comment": "Development/CI only"
+    },
+    {
+      "spdxElementId": "SPDXRef-CopyQLANSync",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Coverage",
+      "comment": "Development/CI only"
+    },
+    {
+      "spdxElementId": "SPDXRef-CopyQLANSync",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Xvfb",
+      "comment": "Development/CI only"
+    },
+    {
+      "spdxElementId": "SPDXRef-CopyQLANSync",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Xauth",
+      "comment": "Development/CI only"
+    },
+    {
+      "spdxElementId": "SPDXRef-CopyQLANSync",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Git",
+      "comment": "Development/CI only"
+    }
+  ],
+  "comment": "Declared direct dependencies only; no installed versions, transitive closure or vulnerability results. Project license approved; third-party provenance review pending. License declarations are indicative and require package-level verification."
+}

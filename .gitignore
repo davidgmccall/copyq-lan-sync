@@ -1,0 +1,27 @@
+__pycache__/
+*.py[cod]
+.coverage
+.pytest_cache/
+*.log
+*.pem
+*.key
+settings.json
+.env
+.env.*
+ci-reports/
+.coverage.*
+
+# Local-only artifacts (never rely on ignore rules instead of an allowlist).
+*.tar.gz
+*.zip
+*.bundle
+*.sqlite*
+*.db
+*.p12
+*.pfx
+.ssh/
+.logs/
+received/
+rollback/
+backups/
+.venv/
