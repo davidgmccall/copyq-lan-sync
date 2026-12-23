@@ -8,6 +8,8 @@
 
 CopyQ LAN Sync is a companion to [CopyQ](https://github.com/hluk/CopyQ). It uses direct, authenticated SSH connections instead of a central clipboard server or cloud account. A settings window and independent system tray control let you select peers, configure content types, and pause synchronization.
 
+> **Version 1.0.1:** Adds unsaved settings confirmation on close. The original 1.0.0 acceptance evidence follows; hosted CI for this revision is a separate release gate.
+>
 > **Version 1.0.0:** The offline regression suite and a five-desktop migration/rollback acceptance have passed. Hosted regression jobs passed on Ubuntu 24.04 and Debian Trixie on both GitHub and GitLab, with 82% combined Python line/branch coverage. Comprehensive dependency vulnerability review and actual graphical login startup verification remain outstanding. See the [security policy](SECURITY.md) for limitations.
 
 ![Peer settings with synthetic computers](docs/screenshots/peers.png)

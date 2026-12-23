@@ -2,7 +2,7 @@
 
 ## Status and trust boundary
 
-Version 1.0.0 is the initial public release version. A targeted source review and offline hardening tests have been completed; a limited five-desktop migration and connectivity exercise has passed. Independent review, comprehensive dependency vulnerability review and actual login startup verification remain pending. Vulnerability reports for 1.0.0 are welcome; no fixed support period or response time is promised. Use only trusted Linux accounts and machines. Clipboard
+Version 1.0.0 is the initial public release version. A targeted source review and offline hardening tests have been completed; a limited five-desktop migration and connectivity exercise has passed. Independent review, comprehensive dependency vulnerability review and actual login startup verification remain pending. Version 1.0.1 adds unsaved settings confirmation; the security limitations above still apply. Vulnerability reports are welcome; no fixed support period or response time is promised. Use only trusted Linux accounts and machines. Clipboard
 sharing inherently extends the confidentiality boundary to every authorized
 recipient and its clipboard/history storage.
 

@@ -35,7 +35,10 @@ by default; leave it off if you only want explicit copies. File bundle limit
 is 1–16 MiB; the received storage setting is 16–4096 MiB (default 256). The
 16 MiB protocol maximum includes the encoded file bundle, not just raw file bytes.
 Save to apply configuration; saving while active restarts synchronization.
-Closing the settings window leaves the service running. Opening Settings again
+Closing the settings window leaves the service running. If there are unsaved
+changes, choose Save (apply and close), Discard (close without applying), or
+Cancel (continue editing). Saving uses the normal settings-save behavior,
+including reloading an active synchronization service. Opening Settings again
 from the tray or application menu reuses the existing window for your Linux
 user. It requests restoration and focus; your compositor may limit focus
 stealing (particularly under Wayland). If using several graphical sessions

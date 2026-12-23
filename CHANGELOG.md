@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1
+
+- Confirm unsaved settings on close, with Save, Discard and Cancel choices.
+  Invalid input remains editable; closing does not stop synchronization.
+- Make headless GUI regression startup explicit and time-bounded; keep the
+  isolated X server authenticated and reap it on exit.
+
 ## 1.0.0
 
 - Direct SSH-based peer clipboard synchronization, text/image/file policies,

@@ -7,7 +7,7 @@ case "$mode" in --strict|--coverage) ;; *) builtin echo 'Usage: bash test.bash [
 if (( $# > 1 )); then exit 2; fi
 python=${CQ_PYTHON:-/usr/bin/python3}
 python=$(command -v "$python") || { builtin echo 'FAIL: Python missing' >&2; exit 1; }
-for tool in node xvfb-run xauth; do command -v "$tool" >/dev/null || { builtin echo "FAIL: missing $tool" >&2; exit 1; }; done
+for tool in node Xvfb xauth; do command -v "$tool" >/dev/null || { builtin echo "FAIL: missing $tool" >&2; exit 1; }; done
 command "$python" -B -c 'import tkinter; import sys; print(sys.version); assert sys.version_info >= (3, 12)'
 command node --version
 export PYTHONDONTWRITEBYTECODE=1
@@ -33,7 +33,8 @@ fi
 for t in test_peer.py test_filesync.py test_mesh.py test_settings.py test_service.py test_policy.py test_storage.py test_integration.py test_hook_js.py test_storage_js.py test_installer.py test_security.py test_runtime_paths.py test_tray_paths.py test_analyzer_fixes.py; do
     command "${runner[@]}" "$t"
 done
-command xvfb-run -a "${runner[@]}" test_gui.py
+builtin echo "START: isolated GUI regression suite"
+command "$python" -B test_gui.py --headless "${runner[@]}" test_gui.py
 if [[ "$mode" == --coverage ]]; then
     report=${CQ_REPORT_DIR:-$PWD/ci-reports}
     command mkdir -p -- "$report"

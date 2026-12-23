@@ -92,11 +92,33 @@ def authorize(host,user,ip):
     input('Press Enter to close this terminal.')
 
 
+class UnsavedChanges(simpledialog.Dialog):
+    """A modal close confirmation with a safe default and explicit choices."""
+    def body(self, master):
+        ttk.Label(master, text='Settings have unsaved changes.\nSave them before closing?',
+                  padding=12, justify='left').pack(anchor='w')
+
+    def buttonbox(self):
+        box = ttk.Frame(self, padding=(12, 0, 12, 12))
+        for label, choice in (('Save', 'save'), ('Discard', 'discard'), ('Cancel', None)):
+            button = ttk.Button(box, text=label, command=lambda c=choice: self.choose(c))
+            button.pack(side='left', padx=4)
+            if choice is None:
+                self.initial_focus = button
+        box.pack()
+        self.bind('<Escape>', self.cancel)
+
+    def choose(self, choice):
+        self.result = choice
+        self.cancel()
+
+
 class Window:
     def __init__(self, root, local, config):
         self.root, self.local = root, local
         self.auth_proc = None
         self.busy = False
+        self.closing = False
         self.results = queue.Queue()
         self.entries = {}; self.controls = []; self.statuses = {}; self.row_controls = []
         root.title('CopyQ LAN Sync — '+local)
@@ -160,6 +182,7 @@ class Window:
         self.service_status=tk.StringVar(value='Checking background service…')
         ttk.Label(outer,textvariable=self.service_status).grid(sticky='w',pady=(5,0))
         ttk.Label(outer,text='Closing settings leaves synchronization running. Save applies changes to the background service.',wraplength=710).grid(sticky='w')
+        self.saved_form = self.form_state()
         root.protocol('WM_DELETE_WINDOW',self.close)
         self.current_state=service.state()
         self.refresh()
@@ -211,6 +234,13 @@ class Window:
         if messagebox.askyesno('Remove peer','Stop sending to '+host+'? This does not revoke its SSH keys or block inbound delivery.',parent=self.root):
             self.remove_peer(host)
 
+    def form_state(self):
+        # Compare the actual editable values, not a validated snapshot: invalid
+        # or unfinished input must still count as an unsaved change.
+        return ({h: (u.get(), a.get(), e.get()) for h, (u, a, e) in self.entries.items()},
+                {k: v.get() for k, v in self.policy_vars.items()},
+                self.selection.get(), self.autostart.get())
+
     def snapshot(self):
         policy={k:v.get() for k,v in self.policy_vars.items()}
         for k in ('file_mib','storage_mib','retention_days'):
@@ -226,6 +256,7 @@ class Window:
                 service.action('restart')
         except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as exc:
             messagebox.showerror('Settings','Could not apply all settings: '+str(exc),parent=self.root); return False
+        self.saved_form = self.form_state()
         audit('PASS: saved local settings'); self.status.set('Saved local settings. Running service will use the changes.'); return True
 
     def refresh(self):
@@ -333,9 +364,21 @@ class Window:
         except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as exc: messagebox.showerror('Stop',str(exc),parent=self.root)
 
     def close(self):
+        if self.closing or self.root.grab_current() is not None:
+            return
         if getattr(self,'storage_deleting',False):
             self.status.set('Finish storage cleanup before closing settings.'); return
-        self.root.destroy()
+        if self.form_state() == self.saved_form:
+            self.root.destroy(); return
+        if self.busy:
+            self.status.set('Finish the current operation before closing with unsaved changes.'); return
+        self.closing = True
+        try:
+            choice = UnsavedChanges(self.root, title='Unsaved changes').result
+            if choice == 'discard' or (choice == 'save' and self.save()):
+                self.root.destroy()
+        finally:
+            self.closing = False
 
     def tick(self):
         if self.auth_proc is not None and self.auth_proc.poll() is not None:
