@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import subprocess
 import tempfile
 
 PRIVATE_NETWORKS = tuple(ipaddress.ip_network(n) for n in ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'))
@@ -107,3 +108,46 @@ def save(data, local, path=PATH):
     finally:
         if os.path.exists(name): os.unlink(name)
     return data
+
+
+def identity_status(home=None):
+    """A candidate key/agent is not proof of unattended peer authorization."""
+    home = Path.home() if home is None else Path(home)
+    uid = os.getuid()
+    directory = home / '.ssh'
+    try:
+        try:
+            info = directory.lstat()
+        except FileNotFoundError:
+            info = None
+        if info is not None:
+            if not stat.S_ISDIR(info.st_mode) or info.st_uid != uid or info.st_mode & 0o022:
+                return False, 'SSH directory ownership, type or permissions require review.'
+            for public in sorted(directory.glob('id*.pub')):
+                if public.name.endswith('-cert.pub'):
+                    continue
+                private = public.with_suffix('')
+                try:
+                    a, b = private.lstat(), public.lstat()
+                except OSError:
+                    continue
+                if (stat.S_ISREG(a.st_mode) and stat.S_ISREG(b.st_mode)
+                        and a.st_uid == b.st_uid == uid and a.st_nlink == 1
+                        and not a.st_mode & 0o077 and a.st_mode & 0o400
+                        and not b.st_mode & 0o022 and b.st_mode & 0o400
+                        and a.st_size > 0 and b.st_size > 0):
+                    return True, 'Local SSH key pair found; peer authorization still requires testing.'
+        if os.environ.get('SSH_AUTH_SOCK'):
+            try:
+                result = subprocess.run(['ssh-add', '-l'], stdin=subprocess.DEVNULL,
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                        timeout=2, check=False)
+                if result.returncode == 0:
+                    return True, 'SSH agent identity found; peer authorization still requires testing.'
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+    except OSError:
+        return False, 'SSH identity metadata unavailable; review local SSH configuration.'
+    return False, ('No standard local SSH key pair or agent identity detected. '
+                   'Create a key with ssh-keygen -t ed25519, or configure your existing custom identity. '
+                   'Then authorize the public key on each peer.')

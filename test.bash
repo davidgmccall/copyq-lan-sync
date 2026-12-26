@@ -30,11 +30,13 @@ if [[ "$mode" == --coverage ]]; then
     export COVERAGE_FILE="$scratch/.coverage" COVERAGE_RCFILE="$PWD/ci/coveragerc"
     runner+=( -m coverage run --append )
 fi
-for t in test_peer.py test_filesync.py test_mesh.py test_settings.py test_service.py test_policy.py test_storage.py test_integration.py test_hook_js.py test_storage_js.py test_installer.py test_security.py test_runtime_paths.py test_tray_paths.py test_analyzer_fixes.py; do
+for t in test_peer.py test_filesync.py test_mesh.py test_settings.py test_service.py test_policy.py test_storage.py test_integration.py test_hook_js.py test_storage_js.py test_installer.py test_security.py test_runtime_paths.py test_tray_paths.py test_analyzer_fixes.py test_identity.py; do
     command "${runner[@]}" "$t"
 done
 builtin echo "START: isolated GUI regression suite"
-command "$python" -B test_gui.py --headless "${runner[@]}" test_gui.py
+for t in test_gui.py test_candidate.py test_ssh_gui.py; do
+    command "$python" -B test_gui.py --headless "${runner[@]}" "$t"
+done
 if [[ "$mode" == --coverage ]]; then
     report=${CQ_REPORT_DIR:-$PWD/ci-reports}
     command mkdir -p -- "$report"

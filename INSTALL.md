@@ -1,4 +1,4 @@
-# Standalone installation (1.0.1)
+# Standalone installation (1.0.2)
 
 No external shared-storage dependency, root
 installation, package-manager changes or automatic SSH authorization. Use a

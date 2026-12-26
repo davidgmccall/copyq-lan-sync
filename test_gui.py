@@ -65,52 +65,52 @@ class GUI(unittest.TestCase):
             self.w.close(); destroy.assert_called_once(); action.assert_not_called()
 
     def test_close_clean_or_reverted(self):
-        original = self.w.autostart.get()
-        self.w.autostart.set(not original)
-        self.w.autostart.set(original)
-        with patch.object(gui, 'UnsavedChanges') as dialog, patch.object(self.root, 'destroy') as destroy:
-            self.w.close()
-            dialog.assert_not_called(); destroy.assert_called_once()
+        original=self.w.autostart.get()
+        self.w.autostart.set(not original); self.w.autostart.set(original)
+        with patch.object(self.root,'destroy') as destroy:
+            self.w.close(); self.assertFalse(self.w.closing); destroy.assert_called_once()
 
     def test_close_dirty_cancel(self):
         self.w.autostart.set(True)
-        with patch.object(gui, 'UnsavedChanges', return_value=Mock(result=None)), patch.object(self.root, 'destroy') as destroy, patch.object(self.w, 'save') as save:
-            self.w.close()
+        with patch.object(self.root,'destroy') as destroy,patch.object(self.w,'save') as save:
+            self.w.close(); self.assertTrue(self.w.closing)
+            self.w.close_buttons['cancel'].invoke()
             destroy.assert_not_called(); save.assert_not_called()
-            self.assertTrue(self.w.autostart.get())
+            self.assertTrue(self.w.autostart.get()); self.assertFalse(self.w.closing)
 
     def test_close_dirty_discard_invalid_input(self):
         self.w.policy_vars['retention_days'].set('unfinished')
-        with patch.object(gui, 'UnsavedChanges', return_value=Mock(result='discard')), patch.object(self.root, 'destroy') as destroy, patch.object(self.w, 'save') as save:
-            self.w.close()
+        with patch.object(self.root,'destroy') as destroy,patch.object(self.w,'save') as save:
+            self.w.close(); self.w.close_buttons['discard'].invoke()
             destroy.assert_called_once(); save.assert_not_called()
 
     def test_close_dirty_save(self):
         self.w.selection.set(not self.w.selection.get())
-        with patch.object(gui, 'UnsavedChanges', return_value=Mock(result='save')), patch.object(self.root, 'destroy') as destroy, patch.object(settings, 'save') as save, patch.object(service, 'set_autostart'), patch.object(service, 'action') as action:
-            self.w.close()
+        with patch.object(self.root,'destroy') as destroy,patch.object(settings,'save') as save,patch.object(service,'set_autostart'),patch.object(service,'action') as action:
+            self.w.close(); self.w.close_buttons['save'].invoke()
             save.assert_called_once(); destroy.assert_called_once(); action.assert_not_called()
-            self.assertEqual(self.w.saved_form, self.w.form_state())
+            self.assertEqual(self.w.saved_form,self.w.form_state())
 
     def test_close_save_failed_keeps_window(self):
         self.w.policy_vars['file_mib'].set('invalid')
-        with patch.object(gui, 'UnsavedChanges', return_value=Mock(result='save')), patch.object(self.root, 'destroy') as destroy, patch.object(gui.messagebox, 'showerror') as error:
-            self.w.close()
-            destroy.assert_not_called(); error.assert_called_once()
-            self.assertNotEqual(self.w.saved_form, self.w.form_state())
+        with patch.object(self.root,'destroy') as destroy:
+            self.w.close(); self.w.close_buttons['save'].invoke()
+            destroy.assert_not_called(); self.assertIn('Could not apply',self.w.status.get())
+            self.assertFalse(self.w.closing)
+            self.assertNotEqual(self.w.saved_form,self.w.form_state())
 
     def test_save_then_close_no_prompt(self):
         self.w.autostart.set(True)
-        with patch.object(settings, 'save'), patch.object(service, 'set_autostart'):
+        with patch.object(settings,'save'),patch.object(service,'set_autostart'):
             self.assertTrue(self.w.save())
-        with patch.object(gui, 'UnsavedChanges') as dialog, patch.object(self.root, 'destroy') as destroy:
-            self.w.close(); dialog.assert_not_called(); destroy.assert_called_once()
+        with patch.object(self.root,'destroy') as destroy:
+            self.w.close(); self.assertFalse(self.w.closing); destroy.assert_called_once()
 
     def test_partial_save_failure_still_dirty(self):
         self.w.autostart.set(True)
-        with patch.object(settings, 'save'), patch.object(service, 'set_autostart', side_effect=OSError('test')), patch.object(gui.messagebox, 'showerror'):
+        with patch.object(settings,'save'),patch.object(service,'set_autostart',side_effect=OSError('test')):
             self.assertFalse(self.w.save())
-        self.assertNotEqual(self.w.saved_form, self.w.form_state())
+        self.assertNotEqual(self.w.saved_form,self.w.form_state())
 
     def test_dirty_categories(self):
         baseline = self.w.form_state()
@@ -133,40 +133,27 @@ class GUI(unittest.TestCase):
         self.assertNotEqual(self.w.form_state(), baseline)
 
     def test_close_busy_dirty_or_cleanup(self):
-        self.w.autostart.set(True); self.w.busy = True
-        with patch.object(gui, 'UnsavedChanges') as dialog, patch.object(self.root, 'destroy') as destroy:
-            self.w.close(); dialog.assert_not_called(); destroy.assert_not_called()
-            self.w.busy = False; self.w.storage_deleting = True
-            self.w.close(); dialog.assert_not_called(); destroy.assert_not_called()
+        self.w.autostart.set(True); self.w.busy=True
+        with patch.object(self.root,'destroy') as destroy:
+            self.w.close(); self.assertFalse(self.w.closing); destroy.assert_not_called()
+            self.w.busy=False; self.w.storage_deleting=True
+            self.w.close(); self.assertFalse(self.w.closing); destroy.assert_not_called()
 
     def test_close_reentrant(self):
         self.w.autostart.set(True)
-        def confirm(*args, **kwargs):
-            self.w.close()
-            return Mock(result=None)
-        with patch.object(gui, 'UnsavedChanges', side_effect=confirm) as dialog, patch.object(self.root, 'destroy') as destroy:
-            self.w.close(); dialog.assert_called_once(); destroy.assert_not_called()
+        with patch.object(self.w.close_panel,'grid',wraps=self.w.close_panel.grid) as show,patch.object(self.root,'destroy') as destroy:
+            self.w.close(); self.w.close(); show.assert_called_once(); destroy.assert_not_called()
+            self.w.close_buttons['cancel'].invoke(); self.assertFalse(self.w.closing)
 
-    def test_actual_dialog_buttons(self):
-        # Invoke the real buttons only after simpledialog acquires its modal grab.
+    def test_actual_inline_buttons(self):
         self.root.deiconify(); self.root.update()
-        original_grab = gui.UnsavedChanges.grab_set
-        for label, expected in (('Save', 'save'), ('Discard', 'discard'), ('Cancel', None)):
-            clicked = []
-            def grab(dialog):
-                original_grab(dialog)
-                def click():
-                    for frame in dialog.winfo_children():
-                        for button in frame.winfo_children():
-                            if isinstance(button, gui.ttk.Button) and button['text'] == label:
-                                clicked.append(label)
-                                button.invoke()
-                                return
-                    dialog.destroy()
-                dialog.after_idle(click)
-            with patch.object(gui.UnsavedChanges, 'grab_set', grab):
-                self.assertEqual(gui.UnsavedChanges(self.root, title='Unsaved changes').result, expected)
-            self.assertEqual(clicked, [label])
+        self.w.autostart.set(True)
+        with patch.object(self.root,'destroy') as destroy,patch.object(settings,'save') as save,patch.object(service,'set_autostart'):
+            self.w.close(); self.root.update_idletasks()
+            self.assertTrue(self.w.close_panel.winfo_ismapped())
+            self.assertIsNone(self.root.grab_current())
+            self.w.close_buttons['cancel'].invoke(); destroy.assert_not_called(); save.assert_not_called()
+            self.w.close(); self.w.close_buttons['discard'].invoke(); destroy.assert_called_once()
 
 
 class SingleInstance(unittest.TestCase):

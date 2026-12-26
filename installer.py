@@ -236,6 +236,8 @@ def preflight():
     startup.audit()
     # Validate without rewriting the existing configuration or exposing values.
     settings.load(socket.gethostname().split('.')[0])
+    ready, explanation=settings.identity_status()
+    log(('PASS: ' if ready else 'REVIEW: ')+explanation)
     log('PASS: runtime dependencies and local settings validation')
 
 def main():

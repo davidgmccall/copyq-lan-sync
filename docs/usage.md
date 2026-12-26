@@ -2,12 +2,12 @@
 
 ## Configure peers
 
-Open `~/.local/bin/copyq-lan-settings`. Choose **Add peer…**, enter the exact
+Open `~/.local/bin/copyq-lan-settings`. Choose **Add peer…**, then use the inline form to enter the exact
 lowercase short hostname (`hostname -s` on the destination), its non-root SSH
 username, and optional private numeric IPv4 address. Leave the address blank
 only if local hostname resolution works. A maximum of 32 peers is supported.
-The example addresses in these screenshots are fictional and should not be
-copied into a real configuration.
+The screenshots illustrate an earlier version and use fictional addresses;
+do not copy those addresses into a real configuration.
 
 ![Peers tab](screenshots/peers.png)
 
@@ -16,7 +16,13 @@ on that machine (the **Local SSH fingerprint** control can assist). Use
 **SSH key…** to authorize an existing public key through an interactive
 terminal, or establish authentication yourself. Do not accept an unexpected
 host key, copy private keys between hosts, or paste passwords into CopyQ.
-Enter credentials in the SSH terminal only. Test connections, review the
+Enter credentials in the SSH terminal only. Settings warns if no standard
+local SSH key pair or agent identity is detected. If needed, explicitly create
+or configure your own identity before authorization. Do not overwrite existing
+keys. The GUI retests the peer when the terminal launcher exits; if the actual
+terminal is still open, finish it and use Test connections again. A readiness
+warning is not definitive for custom SSH configurations, and a detected key
+is not proof of unattended authentication. Test connections, review the
 results, and save. Configure the reverse direction on the other machine if
 bidirectional sharing is desired. The application does not scan for peers.
 
@@ -36,8 +42,8 @@ is 1–16 MiB; the received storage setting is 16–4096 MiB (default 256). The
 16 MiB protocol maximum includes the encoded file bundle, not just raw file bytes.
 Save to apply configuration; saving while active restarts synchronization.
 Closing the settings window leaves the service running. If there are unsaved
-changes, choose Save (apply and close), Discard (close without applying), or
-Cancel (continue editing). Saving uses the normal settings-save behavior,
+changes, use the inline Save (apply and close), Discard (close without applying), or
+Cancel (continue editing) controls. SIGINT/SIGTERM terminate settings without saving edits. Saving uses the normal settings-save behavior,
 including reloading an active synchronization service. Opening Settings again
 from the tray or application menu reuses the existing window for your Linux
 user. It requests restoration and focus; your compositor may limit focus

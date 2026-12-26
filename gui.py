@@ -14,7 +14,7 @@ import sys
 import threading
 import time
 import tkinter as tk
-from tkinter import ttk, messagebox, simpledialog
+from tkinter import ttk, messagebox
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import peer
@@ -92,31 +92,21 @@ def authorize(host,user,ip):
     input('Press Enter to close this terminal.')
 
 
-class UnsavedChanges(simpledialog.Dialog):
-    """A modal close confirmation with a safe default and explicit choices."""
-    def body(self, master):
-        ttk.Label(master, text='Settings have unsaved changes.\nSave them before closing?',
-                  padding=12, justify='left').pack(anchor='w')
-
-    def buttonbox(self):
-        box = ttk.Frame(self, padding=(12, 0, 12, 12))
-        for label, choice in (('Save', 'save'), ('Discard', 'discard'), ('Cancel', None)):
-            button = ttk.Button(box, text=label, command=lambda c=choice: self.choose(c))
-            button.pack(side='left', padx=4)
-            if choice is None:
-                self.initial_focus = button
-        box.pack()
-        self.bind('<Escape>', self.cancel)
-
-    def choose(self, choice):
-        self.result = choice
-        self.cancel()
+def connection_label(result):
+    if result.startswith('PASS:'): return 'Connected'
+    if 'unresolved;' in result: return 'Unresolved'
+    if 'host key not verified' in result: return 'Host key untrusted'
+    if 'authentication denied' in result: return 'Auth denied'
+    if 'hostname mismatch' in result: return 'Wrong hostname'
+    if 'connection timed out' in result: return 'SSH timed out'
+    return 'SSH not verified'
 
 
 class Window:
     def __init__(self, root, local, config):
         self.root, self.local = root, local
         self.auth_proc = None
+        self.auth_peer = None
         self.busy = False
         self.closing = False
         self.results = queue.Queue()
@@ -142,6 +132,24 @@ class Window:
         self.table.bind('<Configure>',lambda e:self.canvas.configure(scrollregion=self.canvas.bbox('all')))
         self.canvas.bind('<Configure>',lambda e:self.canvas.itemconfigure(self.canvas_window,width=e.width))
         add=ttk.Button(table,text='Add peer…',command=self.prompt_add); add.grid(row=1,column=0,sticky='w',pady=(8,0)); self.controls.append(add)
+        self.add_panel=ttk.LabelFrame(table,text='New peer (save settings after adding)',padding=6)
+        self.add_panel.grid(row=2,column=0,columnspan=2,sticky='ew',pady=(4,0))
+        self.add_values=[tk.StringVar() for _ in range(3)]
+        self.add_fields=[]
+        for col,(label,var) in enumerate(zip(('Short hostname','SSH username','LAN IPv4 (optional)'),self.add_values)):
+            ttk.Label(self.add_panel,text=label).grid(row=0,column=col,sticky='w',padx=3)
+            field=ttk.Entry(self.add_panel,textvariable=var,width=18,exportselection=False)
+            field.grid(row=1,column=col,sticky='ew',padx=3)
+            field.bind('<Return>',lambda _event: self.submit_peer())
+            field.bind('<Escape>',lambda _event: self.cancel_add())
+            self.add_fields.append(field); self.controls.append(field)
+            self.add_panel.columnconfigure(col,weight=1)
+        self.add_feedback=tk.StringVar()
+        for col,(label,callback) in enumerate((('Add',self.submit_peer),('Cancel',self.cancel_add)),3):
+            button=ttk.Button(self.add_panel,text=label,command=callback)
+            button.grid(row=1,column=col,padx=3); self.controls.append(button)
+        ttk.Label(self.add_panel,textvariable=self.add_feedback,wraplength=710).grid(row=2,column=0,columnspan=5,sticky='w')
+        self.add_panel.grid_remove()
         self.build_rows(config['peers'])
         self.policy_vars = {}
         prefs = ttk.LabelFrame(options_tab,text='Synchronization preferences (send and receive)',padding=8)
@@ -177,11 +185,20 @@ class Window:
             w=ttk.Button(actions,text=label,command=cmd); w.pack(side='left',padx=(0,6)); self.controls.append(w)
             if label=='Pause / Stop': self.stop_button=w
             if label=='Start / Resume': self.start_button=w
-        self.status=tk.StringVar(value='Save settings, then start synchronization.')
+        ready, explanation=settings.identity_status()
+        self.status=tk.StringVar(value='Save settings, then start synchronization.' if ready else explanation)
         ttk.Label(outer,textvariable=self.status,wraplength=710).grid(sticky='w')
         self.service_status=tk.StringVar(value='Checking background service…')
         ttk.Label(outer,textvariable=self.service_status).grid(sticky='w',pady=(5,0))
         ttk.Label(outer,text='Closing settings leaves synchronization running. Save applies changes to the background service.',wraplength=710).grid(sticky='w')
+        self.close_panel=ttk.LabelFrame(outer,text='Unsaved changes',padding=6)
+        self.close_panel.grid(sticky='ew',pady=(4,0))
+        ttk.Label(self.close_panel,text='Save changes before closing?').pack(side='left',padx=4)
+        self.close_buttons={}
+        for label,choice in (('Save','save'),('Discard','discard'),('Cancel','cancel')):
+            button=ttk.Button(self.close_panel,text=label,command=lambda c=choice: self.finish_close(c))
+            button.pack(side='left',padx=4); self.close_buttons[choice]=button
+        self.close_panel.grid_remove()
         self.saved_form = self.form_state()
         root.protocol('WM_DELETE_WINDOW',self.close)
         self.current_state=service.state()
@@ -204,7 +221,7 @@ class Window:
                 w=ttk.Entry(self.table,textvariable=v,width=width,exportselection=False); w.grid(row=row,column=col,sticky='ew',padx=4); self.row_controls.append(w)
             w=ttk.Checkbutton(self.table,variable=e); w.grid(row=row,column=3,padx=4); self.row_controls.append(w)
             status=tk.StringVar(value='Not tested'); self.statuses[host]=status
-            ttk.Label(self.table,textvariable=status,width=17).grid(row=row,column=4,sticky='w',padx=4)
+            ttk.Label(self.table,textvariable=status,width=20).grid(row=row,column=4,sticky='w',padx=4)
             w=ttk.Button(self.table,text='SSH key…',command=lambda h=host:self.key(h)); w.grid(row=row,column=5,padx=4); self.row_controls.append(w)
             w=ttk.Button(self.table,text='Remove',command=lambda h=host:self.prompt_remove(h)); w.grid(row=row,column=6,padx=4); self.row_controls.append(w)
 
@@ -217,15 +234,25 @@ class Window:
         self.build_rows(peers); self.refresh(); self.canvas.yview_moveto(1)
 
     def prompt_add(self):
-        host=simpledialog.askstring('Add peer','Short hostname of the new computer (as shown by hostname -s):',parent=self.root)
-        if host is None: return
-        host=host.strip()
-        user=simpledialog.askstring('Add peer','Non-root SSH username:',parent=self.root)
-        if user is None: return
-        addr=simpledialog.askstring('Add peer','LAN IPv4 address (blank = hostname lookup):',parent=self.root)
-        if addr is None: return
-        try: self.add_peer(host,user.strip(),addr.strip())
-        except ValueError as exc: messagebox.showerror('Add peer',str(exc),parent=self.root)
+        if self.busy or self.closing: return
+        self.add_panel.grid()
+        self.add_fields[0].focus_set()
+        self.add_feedback.set('Enter the hostname and non-root SSH username. Address may be blank.')
+
+    def cancel_add(self):
+        if self.busy or self.closing: return
+        for value in self.add_values: value.set('')
+        self.add_feedback.set('')
+        self.add_panel.grid_remove()
+
+    def submit_peer(self):
+        if self.busy or self.closing: return
+        try:
+            self.add_peer(*(value.get().strip() for value in self.add_values))
+        except ValueError as exc:
+            self.add_feedback.set(str(exc)); return
+        self.cancel_add()
+        self.status.set('Peer added. Save settings to apply the change.')
 
     def remove_peer(self,host):
         peers=self.row_values(); peers.pop(host); self.build_rows(peers); self.refresh()
@@ -239,7 +266,8 @@ class Window:
         # or unfinished input must still count as an unsaved change.
         return ({h: (u.get(), a.get(), e.get()) for h, (u, a, e) in self.entries.items()},
                 {k: v.get() for k, v in self.policy_vars.items()},
-                self.selection.get(), self.autostart.get())
+                self.selection.get(), self.autostart.get(),
+                tuple(v.get() for v in self.add_values))
 
     def snapshot(self):
         policy={k:v.get() for k,v in self.policy_vars.items()}
@@ -249,19 +277,22 @@ class Window:
         return settings.validate({'version':1,'host':self.local,'selection':self.selection.get(), 'peers':self.row_values(),'policy':policy},self.local)
 
     def save(self, restart=True):
+        if any(v.get() for v in self.add_values):
+            self.status.set('Finish adding the peer or cancel the new peer form before saving.'); return False
         try:
             settings.save(self.snapshot(),self.local)
             service.set_autostart(self.autostart.get())
             if restart and service.state() in ('active','activating','reloading'):
                 service.action('restart')
         except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as exc:
-            messagebox.showerror('Settings','Could not apply all settings: '+str(exc),parent=self.root); return False
+            self.status.set('Could not apply all settings: '+str(exc)); return False
         self.saved_form = self.form_state()
         audit('PASS: saved local settings'); self.status.set('Saved local settings. Running service will use the changes.'); return True
 
     def refresh(self):
         for w in self.controls+self.row_controls:
-            w.configure(state='disabled' if self.busy else 'normal')
+            w.configure(state='disabled' if self.busy or self.closing else 'normal')
+        if self.closing: return
         active=self.current_state in ('active','activating','reloading')
         unavailable=self.current_state in ('unavailable','deactivating')
         self.start_button.configure(state='disabled' if active or unavailable or self.busy else 'normal')
@@ -282,7 +313,7 @@ class Window:
                     jobs={h:pool.submit(peer.check_mesh_peer,p['user'],h) for h,p in config['peers'].items()}
                     for h,f in jobs.items():
                         result=f.result(); audit(result)
-                        self.results.put((h,'Connected' if result.startswith('PASS:') else 'Check SSH/address'))
+                        self.results.put((h,connection_label(result)))
             except Exception:
                 self.results.put(('!','Connection test failed.'))
             finally:
@@ -339,16 +370,44 @@ class Window:
         messagebox.showinfo('Local SSH host key',value,parent=self.root)
 
     def key(self,host):
+        if self.busy or self.closing: return
+        ready, explanation=settings.identity_status()
+        if not ready:
+            self.statuses[host].set('No SSH identity')
+            self.status.set(explanation); audit('WARN: local SSH identity requires review'); return
         try:
             config=self.snapshot(); peer.activate_settings(config,self.local)
             user=config['peers'][host]['user']; ip=peer.resolve_peer(user,host)
-            if not ip: raise ValueError('Peer address could not be resolved; enter its numeric LAN IP.')
+            if not ip:
+                self.statuses[host].set('Unresolved')
+                self.status.set(host+': address not resolved; computer may be offline. Blank IP remains valid.'); return
             cmd=terminal_args([PYTHON,'-I','-B',str(HERE/'gui.py'),'--authorize',host,user,ip])
-            if not messagebox.askokcancel('SSH key setup','Open a terminal to authorize '+host+'? Verify its host fingerprint before accepting a new key. Type passwords, do not copy them.',parent=self.root): return
+            # Clicking SSH key explicitly requests the terminal. The terminal
+            # itself checks host identity and prompts for verification/password.
             self.auth_proc=subprocess.Popen(cmd,start_new_session=True)
+            self.auth_peer=(user,host)
             self.busy=True; self.refresh()
-            self.status.set('Finish SSH key setup in the terminal, then test connections.')
-        except (OSError,ValueError) as exc: messagebox.showerror('SSH key setup',str(exc),parent=self.root)
+            self.statuses[host].set('Authorizing…')
+            self.status.set('Finish SSH key setup in the terminal. Verify any new host fingerprint before accepting it; type passwords there.')
+        except (OSError,ValueError) as exc:
+            self.statuses[host].set('Setup failed')
+            self.status.set('SSH key setup failed: '+str(exc))
+
+    def verify_authorization(self,user,host):
+        # Do not trust the terminal emulator exit code: it may merely have
+        # launched a separate terminal, or the user may have cancelled.
+        self.statuses[host].set('Testing…')
+        self.status.set('SSH terminal closed; verifying '+host+'…')
+        def worker():
+            try:
+                result=peer.check_mesh_peer(user,host)
+                audit(result)
+                label=connection_label(result)
+            except Exception:
+                label='SSH check failed'
+            self.results.put((host,label))
+            self.results.put(('!',host+': '+label+('.' if label=='Connected' else '. Finish the terminal if still open, then Test connections again.')))
+        threading.Thread(target=worker,daemon=True).start()
 
     def start(self):
         if self.busy or not self.save(restart=False): return
@@ -373,17 +432,25 @@ class Window:
         if self.busy:
             self.status.set('Finish the current operation before closing with unsaved changes.'); return
         self.closing = True
-        try:
-            choice = UnsavedChanges(self.root, title='Unsaved changes').result
-            if choice == 'discard' or (choice == 'save' and self.save()):
-                self.root.destroy()
-        finally:
-            self.closing = False
+        self.close_panel.grid()
+        self.refresh()
+        self.close_buttons['cancel'].focus_set()
+
+    def finish_close(self, choice):
+        if not self.closing or choice not in ('save','discard','cancel'): return
+        if choice == 'discard':
+            self.root.destroy(); return
+        self.closing = False
+        self.close_panel.grid_remove()
+        self.refresh()
+        if choice == 'save' and self.save():
+            self.root.destroy()
 
     def tick(self):
         if self.auth_proc is not None and self.auth_proc.poll() is not None:
-            self.auth_proc=None; self.busy=False
-            self.status.set('SSH terminal closed. Test connections to confirm.')
+            self.auth_proc=None
+            user,host=self.auth_peer; self.auth_peer=None
+            self.verify_authorization(user,host)
         while True:
             try: h,msg=self.results.get_nowait()
             except queue.Empty: break
@@ -486,9 +553,11 @@ def main():
         root=tk.Tk()
         try:
             local,_=peer.local_mesh()
-            window=Window(root,local,settings.load(local))
+            Window(root,local,settings.load(local))
+            # OS signals terminate this GUI even inside a Tk modal event loop.
+            # The normal window close path still protects unsaved edits.
             for sig in (signal.SIGINT,signal.SIGTERM):
-                signal.signal(sig,lambda *_: root.after(0,window.close))
+                signal.signal(sig,signal.SIG_DFL)
         except (OSError,ValueError) as exc:
             messagebox.showerror('CopyQ LAN Sync',str(exc),parent=root); root.destroy(); return
         root.after(0, poll_settings, listener, root)

@@ -244,11 +244,24 @@ def check_mesh_peer(user, host):
         if not address:
             return 'WARN: '+host+' unresolved; set its numeric LAN IPv4 address in settings'
         p = subprocess.run(ssh_args(user, address, remote='hostname -s'),
-                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10)
-        if p.returncode == 0 and p.stdout.strip() == host.encode('ascii'):
-            return 'PASS: SSH '+host+' ('+user+'@'+address+')'
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10,
+                           env=dict(os.environ, LC_ALL='C'))
+        if p.returncode == 0:
+            if p.stdout.strip() == host.encode('ascii'):
+                return 'PASS: SSH '+host+' ('+user+'@'+address+')'
+            return 'WARN: SSH '+host+' hostname mismatch'
+        # Recognize fixed OpenSSH diagnostics; never print remote stderr.
+        error=p.stderr.lower() if isinstance(p.stderr,bytes) else b''
+        if b'host key verification failed' in error or b'remote host identification has changed' in error or b'host key is known' in error:
+            return 'WARN: SSH '+host+' host key not verified'
+        if b'permission denied' in error:
+            return 'WARN: SSH '+host+' authentication denied'
+        if b'connection timed out' in error or b'operation timed out' in error:
+            return 'WARN: SSH '+host+' connection timed out'
         return 'WARN: SSH '+host+' unavailable or not authenticated ('+user+'@'+address+')'
-    except (OSError, ValueError, subprocess.TimeoutExpired):
+    except subprocess.TimeoutExpired:
+        return 'WARN: SSH '+host+' connection timed out'
+    except (OSError, ValueError):
         return 'WARN: SSH '+host+' unavailable or invalid address'
 
 

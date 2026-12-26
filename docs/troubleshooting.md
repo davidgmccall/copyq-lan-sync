@@ -10,6 +10,10 @@ reporting a problem. Review any diagnostic output before sharing it.
 | Red tray or sync fails after login | Verify CopyQ is installed, running and enabled for autostart; check the selected launcher and the user service. |
 | Green tray but peer receives nothing | Test SSH connection in settings; confirm peer is enabled, both sides run and content type is allowed. |
 | Works one direction | Verify reverse peer configuration and SSH authorization. |
+| No SSH identity | Create or configure a local SSH identity explicitly; preserve existing keys. |
+| Auth denied | Verify the username and authorize your public key on the destination. |
+| Unresolved | Check hostname resolution and whether the peer is online; blank IP is supported. |
+| Host key untrusted or Wrong hostname | Verify the destination address and fingerprint independently before authorizing. |
 | Host key changed | Stop and independently verify the new fingerprint; never disable host-key checking. |
 | Files not delivered | Use Copy, not Cut; confirm file is local, regular and within both size and quota limits. |
 | Offline machine returns | Copy a fresh harmless sample; old events are not guaranteed to replay. |

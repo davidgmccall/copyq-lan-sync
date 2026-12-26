@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.2
+
+- Add peers and confirm unsaved settings inline, avoiding hidden modal dialogs
+  on Wayland desktops. SIGINT and SIGTERM terminate the settings process;
+  unsaved edits are discarded on signal termination.
+- Report missing standard local SSH identities during installer preflight and
+  in settings. Existing keys are preserved; key generation and authorization
+  remain explicit user actions.
+- Recheck SSH authorization after the terminal launcher exits; distinguish
+  unresolved addresses, untrusted host keys, authentication failures, wrong
+  hostnames and timeouts without logging raw remote stderr.
+- Keep the existing peer resolver, SSH host verification and synchronization
+  protocol unchanged. Add the new regression suites to the shared CI runner.
+
 ## 1.0.1
 
 - Confirm unsaved settings on close, with Save, Discard and Cancel choices.
