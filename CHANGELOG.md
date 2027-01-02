@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.3
+
+- Keep an always-visible amber unapplied-settings banner and highlighted Save & Apply action above every settings tab. Track edits immediately, including peer additions/removals, disabled peers, preferences and invalid values.
+- Distinguish SSH authentication from configuration application and actual clipboard delivery. A successful SSH test does not save or activate edits. Starting synchronization requires explicit saving of outstanding edits.
+- Wait for a running service restart to finish and independently check its private systemd-invocation configuration receipt. Retain a prominent retry warning if confirmation fails; saving while paused does not start sync.
+- Preserve existing private settings, clipboard history and SSH trust. Add isolated GUI and service-receipt regression tests.
+
 ## 1.0.2
 
 - Add peers and confirm unsaved settings inline, avoiding hidden modal dialogs

@@ -1,3 +1,4 @@
+import gc
 import faulthandler
 import os
 import secrets
@@ -5,6 +6,7 @@ import select
 import signal
 import socket
 import tempfile
+import time
 from pathlib import Path
 import subprocess
 import sys
@@ -27,6 +29,7 @@ class GUI(unittest.TestCase):
             for callback in self.root.tk.splitlist(self.root.tk.call("after", "info")):
                 self.root.after_cancel(callback)
             self.root.destroy()
+        self.w=None; self.root=None; gc.collect()
     def test_controls_and_snapshot(self):
         self.assertEqual(len(self.w.entries),4)
         u,a,e=self.w.entries['node-bravo']; a.set('10.77.42.101'); e.set(False)
@@ -36,8 +39,74 @@ class GUI(unittest.TestCase):
         with patch.object(self.w,'save',return_value=True),patch.object(service,'action') as action:
             self.w.start(); action.assert_called_with('start'); self.assertEqual(self.w.current_state,'activating'); self.w.stop(); action.assert_called_with('stop')
     def test_save_running_restarts(self):
-        with patch.object(settings,'save') as save,patch.object(service,'set_autostart'),patch.object(service,'state',return_value='active'),patch.object(service,'action') as action:
-            self.assertTrue(self.w.save()); self.assertEqual(save.call_args.args[1],'node-alpha'); action.assert_called_once_with('restart')
+        self.w.add_peer('new-pc','alice','10.77.42.123')
+        with patch.object(settings,'save') as save,patch.object(service,'set_autostart'),patch.object(service,'state',return_value='active'),patch.object(service,'apply_running') as apply,patch.object(service,'applied',return_value=True):
+            self.assertTrue(self.w.save()); self.assertEqual(save.call_args.args[1],'node-alpha'); apply.assert_called_once_with(self.w.snapshot())
+            self.assertFalse(self.w.needs_apply()); self.assertEqual(str(self.w.save_button['state']),'disabled')
+            self.assertIn('saved and applied',self.w.save_notice['text'])
+    def test_unsaved_peer_stays_amber_after_successful_ssh_test(self):
+        self.w.add_peer('new-pc','alice','10.77.42.123')
+        self.assertIn('SAVE & APPLY REQUIRED',self.root.title())
+        self.assertIn('UNAPPLIED CHANGES',self.w.save_notice['text'])
+        self.assertEqual(str(self.w.save_button['state']),'normal')
+        self.assertIn('SAVE REQUIRED',self.w.statuses['new-pc'].get())
+        with patch.object(gui.peer,'activate_settings'),patch.object(gui.peer,'check_mesh_peer',return_value='PASS: SSH fixture'),patch.object(settings,'save') as save,patch.object(service,'apply_running') as apply:
+            self.w.test()
+            deadline=time.monotonic()+5
+            while self.w.busy and time.monotonic()<deadline:
+                self.root.update(); self.w.tick(); time.sleep(.02)
+            self.assertFalse(self.w.busy)
+            self.assertEqual(self.w.statuses['new-pc'].get(),'SSH verified\nSAVE REQUIRED')
+            self.assertEqual(self.w.status_labels['new-pc']['bg'],'#ffe0a3')
+            self.assertIn('UNAPPLIED CHANGES',self.w.save_notice['text'])
+            self.assertIn('SSH success does not prove clipboard delivery',self.w.status.get())
+            self.assertEqual(str(self.w.save_button['state']),'normal')
+            save.assert_not_called(); apply.assert_not_called()
+        with patch.object(self.w,'save') as save, patch.object(service,'action') as action:
+            self.w.start(); save.assert_not_called(); action.assert_not_called()
+
+    def test_paused_save_does_not_start_or_claim_delivery(self):
+        self.w.add_peer('new-pc','alice','10.77.42.123')
+        self.w.ssh_results['new-pc']='SSH verified'
+        with patch.object(settings,'save'),patch.object(service,'set_autostart'),patch.object(service,'apply_running') as apply,patch.object(service,'action') as action:
+            self.assertTrue(self.w.save()); apply.assert_not_called(); action.assert_not_called()
+        self.assertEqual(self.w.statuses['new-pc'].get(),'SSH verified\nNot running')
+        self.assertNotIn('saved and applied',self.w.save_notice['text'])
+        self.assertEqual(str(self.w.start_button['state']),'normal')
+        self.assertEqual(str(self.w.save_button['state']),'disabled')
+
+    def test_running_apply_failure_cannot_clear_warning(self):
+        self.w.add_peer('new-pc','alice','10.77.42.123')
+        self.w.ssh_results['new-pc']='SSH verified'
+        self.w.current_state='active'
+        self.w.confirmed=True
+        self.w.refresh()
+        with patch.object(settings,'save'),patch.object(service,'set_autostart'),patch.object(service,'state',return_value='active'),patch.object(service,'apply_running',side_effect=RuntimeError('failed')),patch.object(gui.messagebox,'showerror'):
+            self.assertFalse(self.w.save())
+        self.assertTrue(self.w.dirty()); self.assertIn('APPLY FAILED',self.w.save_notice['text'])
+        self.assertIn('SAVE REQUIRED',self.w.statuses['new-pc'].get())
+        self.assertEqual(str(self.w.save_button['state']),'normal')
+        with patch.object(settings,'save'),patch.object(service,'set_autostart'),patch.object(service,'state',return_value='active'),patch.object(service,'apply_running'),patch.object(service,'applied',return_value=False),patch.object(gui.messagebox,'showerror'):
+            self.assertFalse(self.w.save())
+        self.assertTrue(self.w.apply_failed)
+        with patch.object(settings,'save'),patch.object(service,'set_autostart'),patch.object(service,'state',return_value='active'),patch.object(service,'apply_running'),patch.object(service,'applied',return_value=True):
+            self.assertTrue(self.w.save())
+        self.assertFalse(self.w.needs_apply()); self.assertEqual(self.w.statuses['new-pc'].get(),'SSH verified\nConfig applied')
+
+    def test_active_unconfirmed_settings_require_apply_even_without_edits(self):
+        self.w.current_state='active'; self.w.confirmed=False; self.w.refresh()
+        self.assertFalse(self.w.dirty()); self.assertTrue(self.w.needs_apply())
+        self.assertIn('SAVE & APPLY REQUIRED',self.root.title())
+        self.assertEqual(str(self.w.save_button['state']),'normal')
+        self.w.confirmed=True; self.w.refresh()
+        self.assertEqual(str(self.w.save_button['state']),'disabled')
+
+    def test_edit_invalidates_old_ssh_result(self):
+        self.w.ssh_results['node-bravo']='SSH verified'
+        self.w.entries['node-bravo'][0].set('other')
+        self.assertNotIn('node-bravo',self.w.ssh_results)
+        self.assertEqual(self.w.statuses['node-bravo'].get(),'Not applied\nSAVE REQUIRED')
+
     def test_add_remove_peer_preserves_edits(self):
         self.w.entries['node-bravo'][1].set('10.77.42.102'); self.w.add_peer('new-pc','alice','10.77.42.123')
         c=self.w.snapshot(); self.assertEqual(c['peers']['new-pc']['user'],'alice'); self.assertEqual(c['peers']['node-bravo']['address'],'10.77.42.102')
@@ -123,8 +192,11 @@ class GUI(unittest.TestCase):
             original = var.get(); var.set(value)
             if original != value:
                 self.assertNotEqual(self.w.form_state(), baseline)
+                self.assertIn('UNAPPLIED CHANGES',self.w.save_notice['text'])
+                self.assertEqual(str(self.w.save_button['state']),'normal')
             var.set(original)
             self.assertEqual(self.w.form_state(), baseline)
+            self.assertEqual(str(self.w.save_button['state']),'disabled')
         self.w.add_peer('new-pc','alice','10.77.42.123')
         self.assertNotEqual(self.w.form_state(), baseline)
         self.w.remove_peer('new-pc')

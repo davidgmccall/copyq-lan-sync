@@ -1,4 +1,4 @@
-# Standalone installation (1.0.2)
+# Standalone installation (1.0.3)
 
 No external shared-storage dependency, root
 installation, package-manager changes or automatic SSH authorization. Use a
@@ -51,7 +51,7 @@ launchers to the established per-user paths. It does not start synchronization
 or enable its login launcher for a new install. A tray autostart entry is
 installed; an existing sync login preference is preserved. Open
 `~/.local/bin/copyq-lan-settings`, add only trusted peers, test SSH host keys,
-save, and select Start / Resume and login startup if desired. Use
+click Save & Apply, and select Start / Resume and login startup if desired. Use
 `~/.local/bin/copyq-lan-control tray` to start the tray now. The runtime waits
 for CopyQ using its existing bounded readiness loop. The installer uses a
 constant CopyQ expression for its readiness audit; no history is read.

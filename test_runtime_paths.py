@@ -128,7 +128,10 @@ class PeerCli(unittest.TestCase):
             self.assertEqual(self.invoke(['unknown']),2)
     def test_serve_dispatch(self):
         with patch.object(peer.signal,'signal'), patch.object(peer,'local_mesh',return_value=('node-alpha',None)), patch.object(settings,'load',return_value={'policy':settings.POLICY}), patch.object(peer,'activate_settings',return_value=False), patch.object(peer,'mesh_peers',return_value=[]) ,patch.object(peer,'serve') as serve:
-            self.assertEqual(self.invoke(['serve','--selection']),0); serve.assert_called_once_with([],selection=True,policy=settings.POLICY)
+            self.assertEqual(self.invoke(['serve','--selection']),0); serve.assert_called_once_with([],selection=True,policy=settings.POLICY,config=None)
+            serve.reset_mock()
+            self.assertEqual(self.invoke(['serve','--settings']),0)
+            serve.assert_called_once_with([],selection=False,policy=settings.POLICY,config={'policy':settings.POLICY})
 
 
 class InstallerCli(unittest.TestCase):

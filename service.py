@@ -2,12 +2,15 @@
 import os
 from pathlib import Path
 import subprocess
+import stat
+import re
 import sys
 import tempfile
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import peer
+import settings
 
 UNIT = 'copyq-lan-sync.service'
 TRAY_UNIT = 'copyq-lan-tray.service'
@@ -70,6 +73,33 @@ def action(verb):
         raise RuntimeError('User service command failed; check systemctl --user status '+UNIT)
 
 
+def applied(config):
+    """Check the current ready service invocation against its loaded settings."""
+    try:
+        p = systemctl('show', '--property=ActiveState', '--property=InvocationID', UNIT)
+        props = dict(line.split('=', 1) for line in p.stdout.splitlines() if '=' in line)
+        invocation = props.get('InvocationID', '')
+        if p.returncode or props.get('ActiveState') != 'active' or not re.fullmatch(r'[0-9a-f]{32}', invocation):
+            return False
+        fd = os.open(peer.runtime()/'copyq-lan-sync.applied', os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+        with os.fdopen(fd, 'r', encoding='ascii') as f:
+            st = os.fstat(f.fileno())
+            if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or st.st_mode & 0o077 or st.st_size > 128:
+                return False
+            return f.read(128).strip() == invocation+' '+settings.fingerprint(config)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return False
+
+
+def apply_running(config):
+    """Wait for the Type=notify restart job, then check the runtime receipt."""
+    capture_session()
+    p = subprocess.run(['systemctl', '--user', 'restart', UNIT],
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=200)
+    if p.returncode or not applied(config):
+        raise RuntimeError('Running service did not confirm the saved configuration')
+
+
 def autostart_enabled(path=AUTOSTART):
     return path.is_file() and 'X-CopyQ-LAN-Sync-Managed=true' in path.read_text(encoding='utf-8').splitlines()
 
@@ -86,6 +116,8 @@ def set_autostart(enabled,path=AUTOSTART):
         atomic_text(path,'[Desktop Entry]\nType=Application\nName=CopyQ LAN Sync\nExec="'+exe+'" login\nTerminal=false\nX-CopyQ-LAN-Sync-Managed=true\n')
     elif autostart_enabled(path):
         path.unlink()
+    if autostart_enabled(path) != enabled:
+        raise RuntimeError('Login startup preference could not be verified')
 
 
 def run_service():

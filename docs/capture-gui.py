@@ -26,14 +26,16 @@ def main():
     config = settings.defaults('desktop-a')
     config['peers'] = {
         'desktop-b': {'user': 'demo', 'address': '10.42.0.12', 'enabled': True},
-        'laptop-c': {'user': 'demo', 'address': '', 'enabled': True},
         'studio-d': {'user': 'demo', 'address': '10.42.0.14', 'enabled': False},
     }
-    with patch.object(service, 'state', return_value='inactive'), patch.object(service, 'autostart_enabled', return_value=False):
+    with patch.object(service, 'state', return_value='active'), patch.object(service, 'applied', return_value=True), patch.object(service, 'autostart_enabled', return_value=False):
         root = tk.Tk()
         try:
-            root.geometry('1020x500+0+0')
+            root.geometry('1020x540+0+0')
             window = gui.Window(root, 'desktop-a', config)
+            window.add_peer('laptop-c','demo','10.42.0.13')
+            window.ssh_results.update({'desktop-b':'SSH verified','laptop-c':'SSH verified'})
+            window.refresh()
             root.update()
             def find_notebook(w):
                 if isinstance(w, ttk.Notebook):

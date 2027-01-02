@@ -1,4 +1,5 @@
 """Private, validated per-host configuration. No credentials or clipboard data."""
+import hashlib
 import ipaddress
 import json
 import os
@@ -75,6 +76,11 @@ def validate(data, local):
     return clean
 
 
+def fingerprint(config):
+    """Canonical configuration identity, never clipboard content."""
+    return hashlib.sha256(json.dumps(config, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
 def private_dir(path):
     path.mkdir(parents=True, exist_ok=True, mode=0o700)
     st = path.lstat()
@@ -107,6 +113,8 @@ def save(data, local, path=PATH):
         os.replace(name, path)
     finally:
         if os.path.exists(name): os.unlink(name)
+    if load(local, path) != data:
+        raise RuntimeError('Saved settings readback differs')
     return data
 
 

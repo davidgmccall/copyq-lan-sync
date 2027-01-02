@@ -8,7 +8,7 @@ reporting a problem. Review any diagnostic output before sharing it.
 |---|---|
 | Tray absent after login | Check desktop tray support, tray user service and login launcher. |
 | Red tray or sync fails after login | Verify CopyQ is installed, running and enabled for autostart; check the selected launcher and the user service. |
-| Green tray but peer receives nothing | Test SSH connection in settings; confirm peer is enabled, both sides run and content type is allowed. |
+| Green tray but peer receives nothing | Confirm there are no unapplied changes, use Test SSH connections, and verify both sides run, the peer is enabled, and the content type is allowed. SSH success alone does not prove clipboard delivery. |
 | Works one direction | Verify reverse peer configuration and SSH authorization. |
 | No SSH identity | Create or configure a local SSH identity explicitly; preserve existing keys. |
 | Auth denied | Verify the username and authorize your public key on the destination. |

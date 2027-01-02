@@ -93,7 +93,7 @@ def authorize(host,user,ip):
 
 
 def connection_label(result):
-    if result.startswith('PASS:'): return 'Connected'
+    if result.startswith('PASS:'): return 'SSH verified'
     if 'unresolved;' in result: return 'Unresolved'
     if 'host key not verified' in result: return 'Host key untrusted'
     if 'authentication denied' in result: return 'Auth denied'
@@ -111,12 +111,24 @@ class Window:
         self.closing = False
         self.results = queue.Queue()
         self.entries = {}; self.controls = []; self.statuses = {}; self.row_controls = []
+        self.ssh_results = {}; self.status_labels = {}; self.apply_failed = False
+        self.applied_config = config; self.confirmed = False
+        self.applying = False
         root.title('CopyQ LAN Sync — '+local)
         root.minsize(850, 470)
         root.columnconfigure(0, weight=1)
-        outer = ttk.Frame(root,padding=18); outer.grid(sticky='nsew'); outer.columnconfigure(0,weight=1)
+        outer = ttk.Frame(root,padding=12); outer.grid(sticky='nsew'); outer.columnconfigure(0,weight=1)
         ttk.Label(outer,text='CopyQ LAN Sync',font=('TkDefaultFont',18,'bold')).grid(sticky='w')
-        ttk.Label(outer,text='Local computer: '+local+'  •  Direct SSH  •  No central server').grid(sticky='w',pady=(2,12))
+        ttk.Label(outer,text='Local computer: '+local+'  •  Direct SSH  •  No central server').grid(sticky='w',pady=(2,6))
+        # The primary action sits above every tab, not below a scrolling form.
+        notice=ttk.Frame(outer); notice.grid(sticky='ew',pady=(0,6)); notice.columnconfigure(0,weight=1)
+        self.save_notice=tk.Label(notice, text='', anchor='w', justify='left',
+                                  font=('TkDefaultFont', 10, 'bold'), padx=8, pady=6, wraplength=630)
+        self.save_notice.grid(row=0,column=0,sticky='nsew',padx=(0,8))
+        self.save_notice.bind('<Configure>',lambda e:self.save_notice.configure(wraplength=max(120,e.width-16)))
+        self.save_button=tk.Button(notice,text='Save & Apply',command=self.save,
+                                   font=('TkDefaultFont',11,'bold'),padx=10,pady=8)
+        self.save_button.grid(row=0,column=1,sticky='ns'); self.controls.append(self.save_button)
         tabs=ttk.Notebook(outer); tabs.grid(sticky='ew')
         peer_tab=ttk.Frame(tabs,padding=4); peer_tab.columnconfigure(0,weight=1)
         options_tab=ttk.Frame(tabs,padding=8); options_tab.columnconfigure(0,weight=1)
@@ -132,7 +144,7 @@ class Window:
         self.table.bind('<Configure>',lambda e:self.canvas.configure(scrollregion=self.canvas.bbox('all')))
         self.canvas.bind('<Configure>',lambda e:self.canvas.itemconfigure(self.canvas_window,width=e.width))
         add=ttk.Button(table,text='Add peer…',command=self.prompt_add); add.grid(row=1,column=0,sticky='w',pady=(8,0)); self.controls.append(add)
-        self.add_panel=ttk.LabelFrame(table,text='New peer (save settings after adding)',padding=6)
+        self.add_panel=ttk.LabelFrame(table,text='New peer (Save & Apply after adding)',padding=6)
         self.add_panel.grid(row=2,column=0,columnspan=2,sticky='ew',pady=(4,0))
         self.add_values=[tk.StringVar() for _ in range(3)]
         self.add_fields=[]
@@ -180,28 +192,31 @@ class Window:
         w=ttk.Checkbutton(options_tab,text='Start synchronization automatically at graphical login',variable=self.autostart); w.grid(sticky='w'); self.controls.append(w)
         ttk.Label(options_tab,text='Peer switches and removal affect outgoing sends only; SSH authorization is unchanged.',wraplength=710).grid(sticky='w',pady=(0,4))
         ttk.Label(options_tab,text='Passwords are never stored. Type SSH passwords in the terminal, not the clipboard.',wraplength=710).grid(sticky='w')
-        actions=ttk.Frame(outer); actions.grid(sticky='ew',pady=12)
-        for label,cmd in [('Save settings',self.save),('Test connections',self.test),('Local SSH fingerprint',self.fingerprint),('Start / Resume',self.start),('Pause / Stop',self.stop)]:
+        actions=ttk.Frame(outer); actions.grid(sticky='ew',pady=6)
+        for label,cmd in [('Test SSH connections',self.test),('Local SSH fingerprint',self.fingerprint),('Start / Resume',self.start),('Pause / Stop',self.stop)]:
             w=ttk.Button(actions,text=label,command=cmd); w.pack(side='left',padx=(0,6)); self.controls.append(w)
             if label=='Pause / Stop': self.stop_button=w
             if label=='Start / Resume': self.start_button=w
         ready, explanation=settings.identity_status()
-        self.status=tk.StringVar(value='Save settings, then start synchronization.' if ready else explanation)
+        self.status=tk.StringVar(value='SSH tests check authentication only, not clipboard delivery.' if ready else explanation)
         ttk.Label(outer,textvariable=self.status,wraplength=710).grid(sticky='w')
         self.service_status=tk.StringVar(value='Checking background service…')
         ttk.Label(outer,textvariable=self.service_status).grid(sticky='w',pady=(5,0))
         ttk.Label(outer,text='Closing settings leaves synchronization running. Save applies changes to the background service.',wraplength=710).grid(sticky='w')
         self.close_panel=ttk.LabelFrame(outer,text='Unsaved changes',padding=6)
         self.close_panel.grid(sticky='ew',pady=(4,0))
-        ttk.Label(self.close_panel,text='Save changes before closing?').pack(side='left',padx=4)
+        ttk.Label(self.close_panel,text='Save & Apply before closing?\nDiscard does not undo files written during a failed apply.',wraplength=430).pack(side='left',padx=4)
         self.close_buttons={}
         for label,choice in (('Save','save'),('Discard','discard'),('Cancel','cancel')):
             button=ttk.Button(self.close_panel,text=label,command=lambda c=choice: self.finish_close(c))
             button.pack(side='left',padx=4); self.close_buttons[choice]=button
         self.close_panel.grid_remove()
         self.saved_form = self.form_state()
+        for v in (*self.policy_vars.values(), self.selection, self.autostart, *self.add_values):
+            v.trace_add('write', self.edited)
         root.protocol('WM_DELETE_WINDOW',self.close)
         self.current_state=service.state()
+        self.confirmed=self.current_state=='active' and service.applied(self.applied_config)
         self.refresh()
         root.after(800,self.tick)
 
@@ -210,7 +225,7 @@ class Window:
 
     def build_rows(self, peers):
         for w in self.table.winfo_children(): w.destroy()
-        self.entries={}; self.statuses={}; self.row_controls=[]
+        self.entries={}; self.statuses={}; self.row_controls=[]; self.status_labels={}
         for col,label in enumerate(('Computer','SSH username','LAN IPv4 (blank = lookup)','Send','Connection')):
             ttk.Label(self.table,text=label).grid(row=0,column=col,sticky='w',padx=4,pady=(0,6))
         for row,(host,p) in enumerate(peers.items(),1):
@@ -221,7 +236,10 @@ class Window:
                 w=ttk.Entry(self.table,textvariable=v,width=width,exportselection=False); w.grid(row=row,column=col,sticky='ew',padx=4); self.row_controls.append(w)
             w=ttk.Checkbutton(self.table,variable=e); w.grid(row=row,column=3,padx=4); self.row_controls.append(w)
             status=tk.StringVar(value='Not tested'); self.statuses[host]=status
-            ttk.Label(self.table,textvariable=status,width=20).grid(row=row,column=4,sticky='w',padx=4)
+            label=tk.Label(self.table,textvariable=status,width=19,anchor='w',justify='left',font=('TkDefaultFont',9))
+            label.grid(row=row,column=4,sticky='ew',padx=4)
+            self.status_labels[host]=label
+            for v in (u,a,e): v.trace_add('write',lambda *args,h=host:self.edited(*args,host=h))
             w=ttk.Button(self.table,text='SSH key…',command=lambda h=host:self.key(h)); w.grid(row=row,column=5,padx=4); self.row_controls.append(w)
             w=ttk.Button(self.table,text='Remove',command=lambda h=host:self.prompt_remove(h)); w.grid(row=row,column=6,padx=4); self.row_controls.append(w)
 
@@ -231,7 +249,7 @@ class Window:
         if host==self.local or host in peers: raise ValueError('Peer is already listed or is this computer')
         peers[host]={'user':user,'address':address,'enabled':True}
         settings.validate({'version':1,'host':self.local,'selection':self.selection.get(),'peers':peers},self.local)
-        self.build_rows(peers); self.refresh(); self.canvas.yview_moveto(1)
+        self.build_rows(peers); self.edited(); self.canvas.yview_moveto(1)
 
     def prompt_add(self):
         if self.busy or self.closing: return
@@ -252,10 +270,10 @@ class Window:
         except ValueError as exc:
             self.add_feedback.set(str(exc)); return
         self.cancel_add()
-        self.status.set('Peer added. Save settings to apply the change.')
+        self.status.set('Peer added. Click Save & Apply before synchronization.')
 
     def remove_peer(self,host):
-        peers=self.row_values(); peers.pop(host); self.build_rows(peers); self.refresh()
+        peers=self.row_values(); peers.pop(host); self.ssh_results.pop(host,None); self.build_rows(peers); self.edited()
 
     def prompt_remove(self,host):
         if messagebox.askyesno('Remove peer','Stop sending to '+host+'? This does not revoke its SSH keys or block inbound delivery.',parent=self.root):
@@ -276,18 +294,112 @@ class Window:
             except ValueError: raise ValueError('Enter whole-number limits and retention days') from None
         return settings.validate({'version':1,'host':self.local,'selection':self.selection.get(), 'peers':self.row_values(),'policy':policy},self.local)
 
+    def dirty(self):
+        return self.apply_failed or self.form_state()!=self.saved_form
+
+    def needs_apply(self):
+        return self.dirty() or (self.current_state=='active' and not self.confirmed)
+
+    def edited(self, *_args, host=None):
+        if host is not None:
+            self.ssh_results.pop(host,None)
+        if hasattr(self,'saved_form'):
+            self.status.set('Unapplied changes. Click Save & Apply before using new settings.' if self.dirty()
+                            else 'Edits match the saved settings.')
+            self.refresh()
+
+    def render_save_state(self):
+        needs_apply=self.needs_apply()
+        if self.applying:
+            text='APPLYING SETTINGS…\nWaiting for background service confirmation.'; color='#ffe0a3'
+        elif self.apply_failed:
+            text='APPLY FAILED — CLICK SAVE & APPLY TO RETRY.\nChanges may be saved on disk; running settings are unconfirmed.'; color='#ffc4c4'
+        elif needs_apply:
+            text='UNAPPLIED CHANGES — CLICK SAVE & APPLY.\nSSH tests do not activate connections.'; color='#ffe0a3'
+        elif self.current_state=='active':
+            text='All changes saved and applied. SSH tests do not prove clipboard delivery.'; color='#d2f0d1'
+        elif self.current_state in ('activating','reloading','deactivating'):
+            text='Settings saved — waiting for the service.\nClipboard delivery is not confirmed.'; color='#ffe0a3'
+        elif self.current_state in ('failed','unavailable'):
+            text='Settings saved — synchronization is unavailable.\nCheck the background service before sending.'; color='#ffc4c4'
+        else:
+            text='No unapplied edits — synchronization paused.\nStart / Resume to activate saved settings.'; color='#e3e7eb'
+        self.save_notice.configure(text=text,bg=color,fg='#202020')
+        suffix=' — Applying settings' if self.applying else ' — SAVE & APPLY REQUIRED' if needs_apply else ''
+        self.root.title('CopyQ LAN Sync — '+self.local+suffix)
+        self.save_button.configure(state='normal' if needs_apply and not self.busy and not self.applying and not self.closing else 'disabled',
+                                   bg='#ffbf47' if needs_apply else '#e3e7eb',fg='#202020',activebackground='#ffd27d',disabledforeground='#5e5e5e')
+        form=self.form_state(); rows=form[0]
+        global_changes=form[1:3]!=self.saved_form[1:3]
+        for host,v in self.statuses.items():
+            changed=self.apply_failed or global_changes or rows[host]!=self.saved_form[0].get(host)
+            ssh=self.ssh_results.get(host,'Not tested')
+            if changed or (self.current_state=='active' and not self.confirmed):
+                label=(ssh if ssh!='Not tested' else 'Not applied')+'\nSAVE REQUIRED'; bg='#ffe0a3'
+            elif not rows[host][2]:
+                label=ssh+'\nOutgoing disabled'; bg='#e3e7eb'
+            elif self.current_state!='active':
+                label=ssh+'\nNot running'; bg='#ffc4c4' if ssh in ('SSH check failed','No SSH identity','Unresolved','Setup failed','Host key untrusted','Auth denied','Wrong hostname','SSH timed out','SSH not verified') else '#e3e7eb'
+            else:
+                label=ssh+'\nConfig applied'; bg='#d2f0d1' if ssh=='SSH verified' else '#ffc4c4' if ssh in ('SSH check failed','No SSH identity','Unresolved','Setup failed','Host key untrusted','Auth denied','Wrong hostname','SSH timed out','SSH not verified') else '#e3e7eb'
+            v.set(label); self.status_labels[host].configure(bg=bg,fg='#202020')
+
+    def wait_for_apply(self, config):
+        # The existing synchronous save/close contract is kept, but the long
+        # systemd job runs off the Tk thread. Disable edits and closing until it
+        # completes; Tk continues processing repaint and window events.
+        done=tk.BooleanVar(master=self.root,value=False)
+        result=queue.Queue(maxsize=1)
+        deadline=time.monotonic()+215
+        def worker():
+            try:
+                service.apply_running(config)
+                result.put(None)
+            except Exception as exc:
+                result.put(exc)
+        def poll():
+            if result.empty() and time.monotonic()<deadline: self.root.after(50,poll)
+            else: done.set(True)
+        threading.Thread(target=worker,daemon=True).start()
+        self.root.after(50,poll); self.root.wait_variable(done)
+        try:
+            error=result.get_nowait()
+        except queue.Empty:
+            raise RuntimeError('Timed out waiting for configuration application') from None
+        if error is not None:
+            raise RuntimeError('Running service did not confirm the saved configuration') from error
+
     def save(self, restart=True):
+        if self.busy: return False
         if any(v.get() for v in self.add_values):
             self.status.set('Finish adding the peer or cancel the new peer form before saving.'); return False
+        self.applying=True; self.busy=True; self.refresh(); self.root.update_idletasks()
         try:
-            settings.save(self.snapshot(),self.local)
+            config=self.snapshot()
+            before=service.state()
+            if before in ('unavailable','deactivating'):
+                raise RuntimeError('Wait for the service manager to become available')
+            settings.save(config,self.local)
             service.set_autostart(self.autostart.get())
-            if restart and service.state() in ('active','activating','reloading'):
-                service.action('restart')
+            running=restart and before in ('active','activating','reloading')
+            if running:
+                self.wait_for_apply(config)
+            self.current_state=service.state()
+            confirmed=self.current_state=='active' and service.applied(config)
+            if running and not confirmed:
+                raise RuntimeError('Configuration application could not be confirmed')
+            self.applied_config=config; self.confirmed=confirmed
+            self.saved_form=self.form_state(); self.apply_failed=False
+            audit('PASS: saved local settings'+(' and verified running configuration' if running else ''))
+            self.status.set('Settings saved and applied.' if running else 'Settings saved. Start / Resume to activate synchronization.')
+            return True
         except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as exc:
-            self.status.set('Could not apply all settings: '+str(exc)); return False
-        self.saved_form = self.form_state()
-        audit('PASS: saved local settings'); self.status.set('Saved local settings. Running service will use the changes.'); return True
+            self.apply_failed=True; self.confirmed=False
+            self.status.set('Could not apply all settings: '+str(exc)+'. Retry Save & Apply; running configuration is unconfirmed.')
+            audit('WARN: settings application failed ('+type(exc).__name__+')')
+            return False
+        finally:
+            self.applying=False; self.busy=False; self.refresh()
 
     def refresh(self):
         for w in self.controls+self.row_controls:
@@ -295,16 +407,20 @@ class Window:
         if self.closing: return
         active=self.current_state in ('active','activating','reloading')
         unavailable=self.current_state in ('unavailable','deactivating')
-        self.start_button.configure(state='disabled' if active or unavailable or self.busy else 'normal')
-        self.stop_button.configure(state='normal' if active and not self.busy else 'disabled')
-        self.cleanup_button.configure(state='normal' if self.current_state in ('inactive','failed') and not self.busy else 'disabled')
-        self.service_status.set('Background service: '+self.current_state+(' (ready)' if self.current_state=='active' else ''))
+        self.start_button.configure(state='disabled' if active or unavailable or self.busy or self.closing or self.dirty() else 'normal')
+        self.stop_button.configure(state='normal' if active and not self.busy and not self.closing else 'disabled')
+        self.cleanup_button.configure(state='normal' if self.current_state in ('inactive','failed') and not self.busy and not self.closing else 'disabled')
+        detail=''
+        if self.current_state=='active' and self.confirmed:
+            detail=' (previous settings confirmed)' if self.dirty() else ' (saved configuration confirmed)'
+        self.service_status.set('Background service: '+self.current_state+detail)
+        self.render_save_state()
 
     def test(self):
         try: config=self.snapshot()
         except ValueError as exc: messagebox.showerror('Settings',str(exc),parent=self.root); return
-        self.busy=True; self.refresh(); self.status.set('Testing SSH connections…')
-        for v in self.statuses.values(): v.set('Testing…')
+        self.ssh_results={h:'Testing SSH…' for h in config['peers']}
+        self.busy=True; self.refresh(); self.status.set('Testing SSH authentication only…')
         def worker():
             try:
                 peer.activate_settings(config,self.local)
@@ -315,9 +431,9 @@ class Window:
                         result=f.result(); audit(result)
                         self.results.put((h,connection_label(result)))
             except Exception:
-                self.results.put(('!','Connection test failed.'))
-            finally:
-                self.results.put(('!','Connection test finished.'))
+                self.results.put(('!','SSH test failed. Review peer address and authentication; unapplied changes still require Save & Apply.'))
+            else:
+                self.results.put(('!','SSH test finished. Click Save & Apply if changes are unapplied. SSH success does not prove clipboard delivery.'))
         threading.Thread(target=worker,daemon=True).start()
 
     @staticmethod
@@ -373,13 +489,13 @@ class Window:
         if self.busy or self.closing: return
         ready, explanation=settings.identity_status()
         if not ready:
-            self.statuses[host].set('No SSH identity')
+            self.ssh_results[host]='No SSH identity'; self.refresh()
             self.status.set(explanation); audit('WARN: local SSH identity requires review'); return
         try:
             config=self.snapshot(); peer.activate_settings(config,self.local)
             user=config['peers'][host]['user']; ip=peer.resolve_peer(user,host)
             if not ip:
-                self.statuses[host].set('Unresolved')
+                self.ssh_results[host]='Unresolved'; self.refresh()
                 self.status.set(host+': address not resolved; computer may be offline. Blank IP remains valid.'); return
             cmd=terminal_args([PYTHON,'-I','-B',str(HERE/'gui.py'),'--authorize',host,user,ip])
             # Clicking SSH key explicitly requests the terminal. The terminal
@@ -387,16 +503,16 @@ class Window:
             self.auth_proc=subprocess.Popen(cmd,start_new_session=True)
             self.auth_peer=(user,host)
             self.busy=True; self.refresh()
-            self.statuses[host].set('Authorizing…')
-            self.status.set('Finish SSH key setup in the terminal. Verify any new host fingerprint before accepting it; type passwords there.')
+            self.ssh_results[host]='Authorizing…'; self.refresh()
+            self.status.set('Finish SSH key setup in the terminal. Verify host fingerprint; type passwords there. Save & Apply any changes.')
         except (OSError,ValueError) as exc:
-            self.statuses[host].set('Setup failed')
+            self.ssh_results[host]='Setup failed'; self.refresh()
             self.status.set('SSH key setup failed: '+str(exc))
 
     def verify_authorization(self,user,host):
         # Do not trust the terminal emulator exit code: it may merely have
         # launched a separate terminal, or the user may have cancelled.
-        self.statuses[host].set('Testing…')
+        self.ssh_results[host]='Testing…'; self.refresh()
         self.status.set('SSH terminal closed; verifying '+host+'…')
         def worker():
             try:
@@ -406,11 +522,13 @@ class Window:
             except Exception:
                 label='SSH check failed'
             self.results.put((host,label))
-            self.results.put(('!',host+': '+label+('.' if label=='Connected' else '. Finish the terminal if still open, then Test connections again.')))
+            self.results.put(('!',host+': '+label+('.' if label=='SSH verified' else '. Finish the terminal if still open, then Test SSH connections again.')+' Unapplied changes require Save & Apply.'))
         threading.Thread(target=worker,daemon=True).start()
 
     def start(self):
-        if self.busy or not self.save(restart=False): return
+        if self.busy or self.dirty():
+            self.status.set('Click Save & Apply before starting synchronization.'); return
+        if not self.save(restart=False): return
         try:
             service.action('start'); audit('RUN: user service start'); self.status.set('Starting background synchronization…')
             self.current_state='activating'; self.refresh()
@@ -423,11 +541,13 @@ class Window:
         except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as exc: messagebox.showerror('Stop',str(exc),parent=self.root)
 
     def close(self):
+        if self.applying:
+            self.status.set('Finish applying settings before closing.'); return
         if self.closing or self.root.grab_current() is not None:
             return
         if getattr(self,'storage_deleting',False):
             self.status.set('Finish storage cleanup before closing settings.'); return
-        if self.form_state() == self.saved_form:
+        if not self.needs_apply():
             self.root.destroy(); return
         if self.busy:
             self.status.set('Finish the current operation before closing with unsaved changes.'); return
@@ -454,10 +574,15 @@ class Window:
         while True:
             try: h,msg=self.results.get_nowait()
             except queue.Empty: break
-            if h=='!': self.busy=False; self.status.set(msg)
+            if h=='!':
+                self.busy=False; self.status.set(msg)
+                for host,value in list(self.ssh_results.items()):
+                    if value=='Testing SSH…': self.ssh_results[host]='SSH not verified'
             elif h.startswith('storage-'): self.storage_result(h,msg)
-            elif h in self.statuses: self.statuses[h].set(msg)
-        self.current_state=service.state(); self.refresh()
+            elif h in self.statuses: self.ssh_results[h]=msg
+        self.current_state=service.state()
+        self.confirmed=self.current_state=='active' and service.applied(self.applied_config)
+        self.refresh()
         self.root.after(1000,self.tick)
 
 

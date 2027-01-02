@@ -1,4 +1,4 @@
-CopyQ LAN Sync — version 1.0.1
+CopyQ LAN Sync — version 1.0.3
 
 See README.md for the overview, INSTALL.md for installation and maintenance,
 SECURITY.md for the trust model, and docs/ for usage, architecture, platform

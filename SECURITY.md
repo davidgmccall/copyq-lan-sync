@@ -2,7 +2,7 @@
 
 ## Status and trust boundary
 
-Version 1.0.0 is the initial public release version. A targeted source review and offline hardening tests have been completed; a limited five-desktop migration and connectivity exercise has passed. Independent review, comprehensive dependency vulnerability review and actual login startup verification remain pending. Version 1.0.2 improves settings usability and SSH readiness diagnostics; the security limitations above still apply. Identity readiness is a metadata/agent check, not proof of valid or unattended authentication. No automatic key generation or authorization is performed. Vulnerability reports are welcome; no fixed support period or response time is promised. Use only trusted Linux accounts and machines. Clipboard
+Version 1.0.0 is the initial public release version. A targeted source review and offline hardening tests have been completed; a limited five-desktop migration and connectivity exercise has passed. Independent review, comprehensive dependency vulnerability review and actual login startup verification remain pending. Versions 1.0.2 and 1.0.3 improve settings usability, SSH readiness diagnostics and explicit application verification; the security limitations above still apply. Identity readiness is a metadata/agent check, not proof of valid or unattended authentication. No automatic key generation or authorization is performed. Vulnerability reports are welcome; no fixed support period or response time is promised. Use only trusted Linux accounts and machines. Clipboard
 sharing inherently extends the confidentiality boundary to every authorized
 recipient and its clipboard/history storage.
 

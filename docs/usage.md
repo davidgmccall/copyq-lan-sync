@@ -6,7 +6,7 @@ Open `~/.local/bin/copyq-lan-settings`. Choose **Add peer…**, then use the inl
 lowercase short hostname (`hostname -s` on the destination), its non-root SSH
 username, and optional private numeric IPv4 address. Leave the address blank
 only if local hostname resolution works. A maximum of 32 peers is supported.
-The screenshots illustrate an earlier version and use fictional addresses;
+The screenshots use fictional addresses;
 do not copy those addresses into a real configuration.
 
 ![Peers tab](screenshots/peers.png)
@@ -20,10 +20,13 @@ Enter credentials in the SSH terminal only. Settings warns if no standard
 local SSH key pair or agent identity is detected. If needed, explicitly create
 or configure your own identity before authorization. Do not overwrite existing
 keys. The GUI retests the peer when the terminal launcher exits; if the actual
-terminal is still open, finish it and use Test connections again. A readiness
+terminal is still open, finish it and use Test SSH connections again. A readiness
 warning is not definitive for custom SSH configurations, and a detected key
-is not proof of unattended authentication. Test connections, review the
-results, and save. Configure the reverse direction on the other machine if
+is not proof of unattended authentication. Use **Test SSH connections** to
+check authentication and hostname identity. An amber **SAVE REQUIRED** status
+remains on new or changed peers even when SSH is verified. The warning and
+**Save & Apply** button stay above every tab. Click the button before starting
+or expecting synchronization with the changed peer. Configure the reverse direction on the other machine if
 bidirectional sharing is desired. The application does not scan for peers.
 
 The Send checkbox and Remove affect **outgoing delivery only**. They do not
@@ -40,9 +43,14 @@ and outgoing events. Primary selection forwarding (highlight-to-copy) is off
 by default; leave it off if you only want explicit copies. File bundle limit
 is 1–16 MiB; the received storage setting is 16–4096 MiB (default 256). The
 16 MiB protocol maximum includes the encoded file bundle, not just raw file bytes.
-Save to apply configuration; saving while active restarts synchronization.
+Click **Save & Apply** to commit edits explicitly. While synchronization is
+running, saving restarts the service and waits for its private runtime receipt
+to match the saved configuration. A failed application keeps the retry warning
+visible; configuration may already be saved on disk, but the running state is
+unconfirmed. Saving while paused preserves the paused state. Start / Resume
+requires that outstanding edits be saved first.
 Closing the settings window leaves the service running. If there are unsaved
-changes, use the inline Save (apply and close), Discard (close without applying), or
+changes, use the inline Save (apply and close), Discard (close without another save; it does not undo files already written during a failed apply), or
 Cancel (continue editing) controls. SIGINT/SIGTERM terminate settings without saving edits. Saving uses the normal settings-save behavior,
 including reloading an active synchronization service. Opening Settings again
 from the tray or application menu reuses the existing window for your Linux
@@ -62,7 +70,9 @@ or **Pause / Stop** to stop. The independent tray remains available when paused.
 | Red | Failed or unavailable |
 
 Green does not prove that every peer is reachable or that a transfer was
-applied. Open settings and use Test connections to check reachability. **Quit
+applied. Open settings and use **Test SSH connections** to verify authentication.
+Even a green **SSH verified / Config applied** peer row is not proof of delivery.
+Copy a fresh harmless sample in each direction and check the receiving CopyQ. **Quit
 synchronization and tray** stops synchronization and exits the tray process.
 
 ## Received files and storage

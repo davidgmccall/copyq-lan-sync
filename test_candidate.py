@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """GUI regression tests using a synthetic configuration and mocked service operations."""
+import gc
 import os
 from pathlib import Path
 import select
@@ -26,6 +27,7 @@ class GUI(unittest.TestCase):
         for cb in self.root.tk.splitlist(self.root.tk.call('after','info')):
             self.root.after_cancel(cb)
         self.root.destroy()
+        self.w=None; self.root=None; gc.collect()
     def fill(self,host='test-peer',user='alice',address='192.168.1.77'):
         self.w.prompt_add()
         for var,value in zip(self.w.add_values,(host,user,address)): var.set(value)
@@ -45,9 +47,13 @@ class GUI(unittest.TestCase):
         self.assertIn('already',self.w.add_feedback.get()); self.assertEqual(len(self.w.entries),1)
     def test_draft_guard(self):
         self.fill(); self.assertNotEqual(self.w.form_state(),self.w.saved_form)
+        self.assertIn('UNAPPLIED CHANGES', self.w.save_notice['text'])
+        self.assertEqual(str(self.w.save_button['state']), 'normal')
+        self.assertEqual(str(self.w.start_button['state']), 'disabled')
         with patch.object(settings,'save') as save:
             self.assertFalse(self.w.save()); save.assert_not_called()
         self.w.cancel_add(); self.assertEqual(self.w.form_state(),self.w.saved_form)
+        self.assertEqual(str(self.w.save_button['state']), 'disabled')
     def test_inline_close_cancel_discard(self):
         self.fill(); self.w.submit_peer(); self.w.close()
         self.assertTrue(self.w.closing); self.assertIsNone(self.root.grab_current())

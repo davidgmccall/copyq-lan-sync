@@ -2,6 +2,7 @@ import os
 import tempfile
 from pathlib import Path
 import socket
+import subprocess
 import unittest
 from unittest.mock import patch,MagicMock
 import settings,peer,service
@@ -37,6 +38,49 @@ class Service(unittest.TestCase):
             self.assertEqual(service.state(),'active'); service.action('start'); cap.assert_called_once(); ctl.assert_called_with('--no-block','start',service.UNIT)
             service.action('stop'); cap.assert_called_once(); ctl.assert_called_with('--no-block','stop',service.UNIT)
             service.action('restart'); self.assertEqual(cap.call_count,2)
+    def test_runtime_configuration_receipt(self):
+        c=configured('node-alpha'); invocation='a'*32
+        with tempfile.TemporaryDirectory() as d,patch.object(peer,'runtime',return_value=Path(d)),patch.dict(os.environ,{'INVOCATION_ID':invocation},clear=True),patch.object(service,'systemctl',return_value=MagicMock(returncode=0,stdout='ActiveState=active\nInvocationID='+invocation+'\n')) as ctl:
+            self.assertFalse(service.applied(c))
+            peer.record_applied(c)
+            receipt=Path(d)/'copyq-lan-sync.applied'
+            self.assertEqual(receipt.stat().st_mode&0o777,0o600)
+            self.assertEqual(receipt.read_text(),invocation+' '+settings.fingerprint(c)+'\n')
+            self.assertTrue(service.applied(c))
+            # A changed config, stale invocation, or inactive service is not an applied config.
+            different=configured('node-alpha'); different['selection']=not c['selection']
+            self.assertFalse(service.applied(different))
+            ctl.return_value.stdout='ActiveState=active\nInvocationID='+'b'*32+'\n'
+            self.assertFalse(service.applied(c))
+            ctl.return_value.stdout='ActiveState=inactive\nInvocationID='+invocation+'\n'
+            self.assertFalse(service.applied(c))
+            ctl.return_value.stdout='ActiveState=active\nInvocationID='+invocation+'\n'
+            receipt.chmod(0o644); self.assertFalse(service.applied(c)); receipt.chmod(0o600)
+            target=Path(d)/'target'; receipt.rename(target); receipt.symlink_to(target)
+            self.assertFalse(service.applied(c))
+            receipt.unlink(); peer.record_applied(c); self.assertTrue(service.applied(c))
+            receipt.write_bytes(b'\xff'); self.assertFalse(service.applied(c))
+
+    def test_apply_waits_and_checks_receipt(self):
+        c=configured('node-alpha')
+        with patch.object(service,'capture_session') as capture,patch.object(service.subprocess,'run',return_value=MagicMock(returncode=0)) as run,patch.object(service,'applied',return_value=True) as applied:
+            service.apply_running(c)
+            capture.assert_called_once(); applied.assert_called_once_with(c)
+            self.assertEqual(run.call_args.args[0],['systemctl','--user','restart',service.UNIT])
+            self.assertEqual(run.call_args.kwargs['timeout'],200)
+            applied.return_value=False
+            with self.assertRaises(RuntimeError): service.apply_running(c)
+            run.return_value.returncode=1; applied.reset_mock()
+            with self.assertRaises(RuntimeError): service.apply_running(c)
+            applied.assert_not_called()
+            run.side_effect=subprocess.TimeoutExpired('systemctl',200)
+            with self.assertRaises(subprocess.TimeoutExpired): service.apply_running(c)
+
+    def test_no_receipt_outside_systemd_invocation(self):
+        with tempfile.TemporaryDirectory() as d,patch.object(peer,'runtime',return_value=Path(d)),patch.dict(os.environ,{},clear=True):
+            peer.record_applied(configured('node-alpha'))
+            self.assertFalse((Path(d)/'copyq-lan-sync.applied').exists())
+
     def test_ready_notification(self):
         with tempfile.TemporaryDirectory() as d:
             name=str(Path(d)/'notify.sock')

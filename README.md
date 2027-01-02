@@ -8,13 +8,13 @@
 
 CopyQ LAN Sync is a companion to [CopyQ](https://github.com/hluk/CopyQ). It uses direct, authenticated SSH connections instead of a central clipboard server or cloud account. A settings window and independent system tray control let you select peers, configure content types, and pause synchronization.
 
-> **Version 1.0.2:** Inline peer addition and unsaved-settings confirmation, SSH identity readiness and clearer connection results. The original 1.0.0 acceptance evidence follows; hosted CI for this revision is a separate release gate.
+> **Version 1.0.3:** Explicit Save & Apply with persistent unsaved warnings, SSH-only test status, and verified running-service configuration. SSH authentication alone does not confirm clipboard delivery. The original 1.0.0 acceptance evidence follows; current hosted CI and live acceptance are separate release gates.
 >
 > **Version 1.0.0:** The offline regression suite and a five-desktop migration/rollback acceptance have passed. Hosted regression jobs passed on Ubuntu 24.04 and Debian Trixie on both GitHub and GitLab, with 82% combined Python line/branch coverage. Comprehensive dependency vulnerability review and actual graphical login startup verification remain outstanding. See the [security policy](SECURITY.md) for limitations.
 
 ![Peer settings with synthetic computers](docs/screenshots/peers.png)
 
-*Actual application window rendered in an isolated X11 test display with fictional peers and a simulated inactive service. Appearance varies by desktop theme.*
+*Actual application window rendered in an isolated X11 test display with fictional peers, simulated service/SSH status, and an unapplied peer. Appearance varies by desktop theme.*
 
 ## Features
 
@@ -43,7 +43,7 @@ command bash verify.bash
 
 For an existing installation, read the upgrade/adoption instructions first; do not run these commands over a running application. The installer does not install OS packages or automatically start synchronization. On a new installation, the peer list starts empty.
 
-Open `~/.local/bin/copyq-lan-settings`, add trusted peers, verify their SSH host fingerprints independently, establish key authentication, test connections, save, then choose **Start / Resume**. Repeat on each participating machine. Enable the LAN synchronization login option only after successful testing, and enable CopyQ's own autostart separately. The tray can be started with `~/.local/bin/copyq-lan-control tray`.
+Open `~/.local/bin/copyq-lan-settings`, add trusted peers, verify their SSH host fingerprints independently, establish key authentication, use **Test SSH connections**, click **Save & Apply**, then choose **Start / Resume**. A verified SSH test is not an active synchronization connection; copy a harmless sample in each direction to verify delivery. Repeat on each participating machine. Enable the LAN synchronization login option only after successful testing, and enable CopyQ's own autostart separately. The tray can be started with `~/.local/bin/copyq-lan-control tray`.
 
 ## Documentation
 

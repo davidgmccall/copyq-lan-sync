@@ -17,6 +17,7 @@ import stat
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -547,7 +548,22 @@ def systemd_ready():
         notifier.sendall(b'READY=1')
 
 
-def serve(peers, selection=False, policy=None):
+def record_applied(config):
+    """Publish a private receipt bound to this systemd invocation."""
+    invocation = os.environ.get('INVOCATION_ID', '')
+    if not re.fullmatch(r'[0-9a-f]{32}', invocation):
+        return
+    path = runtime()/'copyq-lan-sync.applied'
+    fd, name = tempfile.mkstemp(prefix='.applied-', dir=path.parent)
+    try:
+        with os.fdopen(fd, 'w') as f:
+            f.write(invocation+' '+settings.fingerprint(config)+'\n')
+        os.replace(name, path)
+    finally:
+        if os.path.exists(name): os.unlink(name)
+
+
+def serve(peers, selection=False, policy=None, config=None):
     policy = settings.validate_policy(policy if policy is not None else settings.POLICY)
     selection = selection and policy['text']
     p = runtime()
@@ -590,6 +606,8 @@ def serve(peers, selection=False, policy=None):
                     log('PASS: CopyQ selection commands temporarily enabled')
                 log('PASS: primary selection forwarding '+('enabled' if selection else 'disabled'))
                 log('READY: event-driven CopyQ mesh; '+str(len(peers))+' configured peers; no clipboard polling')
+                if config is not None:
+                    record_applied(config)
                 systemd_ready()
                 while not agent.stopped.is_set():
                     try:
@@ -674,7 +692,7 @@ def main():
         selection = activate_settings(config, local) or '--selection' in args
         policy = config['policy']
         peers = mesh_peers(local)
-        serve(peers, selection=selection, policy=policy)
+        serve(peers, selection=selection, policy=policy, config=config if args==['serve','--settings'] else None)
         return 0
     if args == ['check-mesh']:
         check_mesh()
